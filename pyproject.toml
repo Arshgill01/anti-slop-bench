@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anti-slop-bench"
+version = "0.1.0"
+description = "Reproducible inspect_ai benchmark for UI craft, prose anti-slop, blind pairwise judging, and Bradley-Terry ELO"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.13",
+    "pillow>=10.0",
+    "playwright>=1.48",
+]
+
+[project.optional-dependencies]
+inspect = [
+    "inspect-ai>=0.3.60",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.7",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

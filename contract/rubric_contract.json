@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "benchmark": "anti-slop-bench",
+  "ui_rubric": {
+    "scale_min": 0,
+    "scale_max": 4,
+    "weights": {
+      "first_action": 40,
+      "coherence": 25,
+      "restraint": 20,
+      "asset_fit": 15
+    },
+    "viewports": {
+      "desktop": {"width": 1440, "height": 960},
+      "mobile": {"width": 390, "height": 844}
+    },
+    "require_first_click_before_later_frames": true,
+    "require_placeholder_noun_test": true,
+    "require_mandatory_deletion_list": true,
+    "blind_screenshot_only": true
+  },
+  "prose_rubric": {
+    "scale_min": 0,
+    "scale_max": 4,
+    "weights": {
+      "signal_density": 35,
+      "human_cadence": 30,
+      "restraint": 20,
+      "claim_grounding": 15
+    },
+    "banned_ai_lexicon": [
+      "delve",
+      "tapestry",
+      "game-changer",
+      "game changer",
+      "revolutionary",
+      "revolutionize",
+      "seamless",
+      "seamlessly",
+      "unlock",
+      "elevate",
+      "supercharge",
+      "harness the power",
+      "in today's fast-paced",
+      "let's dive in",
+      "dive into",
+      "robust ecosystem",
+      "cutting-edge",
+      "next-generation",
+      "at its core",
+      "not just",
+      "it's not about",
+      "testament to",
+      "paradigm shift",
+      "effortless",
+      "effortlessly",
+      "reimagine",
+      "transformative"
+    ]
+  },
+  "pairwise_protocol": {
+    "position_swapped": true,
+    "elo_base": 1500.0,
+    "elo_scale": 400.0,
+    "bootstrap_resamples": 1000,
+    "ci_level": 0.95,
+    "max_acceptable_position_flip_rate": 0.25
+  }
+}
