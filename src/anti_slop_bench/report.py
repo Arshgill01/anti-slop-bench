@@ -901,7 +901,7 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       font-size: 11px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #C63A2B;
+      color: #B02E20;
       font-weight: 700;
       margin-bottom: 4px;
     }}
@@ -930,7 +930,9 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       background: #FFFFFF;
       color: #16181D;
       font: 600 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
-      padding: 9px 13px;
+      padding: 10px 14px;
+      min-height: 36px;
+      min-width: 36px;
       cursor: pointer;
       letter-spacing: 0.02em;
     }}
@@ -977,7 +979,7 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       font-weight: 400;
       color: #555962;
     }}
-    .diag-sep {{ color: #C2BFB5; margin: 0 3px; }}
+    .diag-sep {{ color: #555962; margin: 0 3px; }}
     .diag-meta {{
       margin-top: 5px;
       font-size: 11.5px;
@@ -1021,7 +1023,7 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
       font-size: 10px;
       letter-spacing: 0.08em;
-      color: #C63A2B;
+      color: #B02E20;
       font-weight: 700;
       margin-bottom: 3px;
     }}
@@ -1090,10 +1092,13 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       background: transparent;
       color: inherit;
       font: inherit;
-      padding: 0;
+      padding: 6px 4px;
+      min-height: 34px;
+      min-width: 34px;
       cursor: pointer;
       text-align: inherit;
-      display: inline-block;
+      display: inline-flex;
+      align-items: center;
     }}
     .sort-btn:hover {{ color: #C63A2B; }}
     .sort-btn[data-dir="asc"]::after {{ content: " ^"; color: #C63A2B; }}
@@ -1118,7 +1123,7 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       h1 {{ font-size: 21px; }}
       .diag-grid {{ grid-template-columns: minmax(0, 1fr); }}
       .panel-card {{ padding: 12px; }}
-      .track-tab {{ padding: 8px 10px; font-size: 11.5px; }}
+      .track-tab {{ padding: 9px 12px; min-height: 36px; font-size: 11.5px; }}
     }}
   </style>
 </head>

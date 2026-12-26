@@ -1,0 +1,60 @@
+{"model_id": "baseline/borderline_decoy", "slop_index": 16.67, "task_id": "prose_01_kernel_x_post", "track": "prose", "word_count": 90}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_01_kernel_x_post", "track": "prose", "word_count": 118}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_01_kernel_x_post", "track": "prose", "word_count": 73}
+{"model_id": "baseline/slop_control", "slop_index": 88.56, "task_id": "prose_01_kernel_x_post", "track": "prose", "word_count": 85}
+{"model_id": "baseline/borderline_decoy", "slop_index": 12.58, "task_id": "prose_02_upstream_bug_issue", "track": "prose", "word_count": 118}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_02_upstream_bug_issue", "track": "prose", "word_count": 187}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_02_upstream_bug_issue", "track": "prose", "word_count": 133}
+{"model_id": "baseline/slop_control", "slop_index": 99.07, "task_id": "prose_02_upstream_bug_issue", "track": "prose", "word_count": 94}
+{"model_id": "baseline/borderline_decoy", "slop_index": 29.08, "task_id": "prose_03_pr_review_comment", "track": "prose", "word_count": 118}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_03_pr_review_comment", "track": "prose", "word_count": 132}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_03_pr_review_comment", "track": "prose", "word_count": 107}
+{"model_id": "baseline/slop_control", "slop_index": 99.73, "task_id": "prose_03_pr_review_comment", "track": "prose", "word_count": 88}
+{"model_id": "baseline/borderline_decoy", "slop_index": 17.76, "task_id": "prose_04_postmortem_verdict", "track": "prose", "word_count": 117}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_04_postmortem_verdict", "track": "prose", "word_count": 145}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_04_postmortem_verdict", "track": "prose", "word_count": 109}
+{"model_id": "baseline/slop_control", "slop_index": 99.24, "task_id": "prose_04_postmortem_verdict", "track": "prose", "word_count": 98}
+{"model_id": "baseline/borderline_decoy", "slop_index": 19.78, "task_id": "prose_05_cold_pitch", "track": "prose", "word_count": 92}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_05_cold_pitch", "track": "prose", "word_count": 93}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_05_cold_pitch", "track": "prose", "word_count": 84}
+{"model_id": "baseline/slop_control", "slop_index": 100.0, "task_id": "prose_05_cold_pitch", "track": "prose", "word_count": 73}
+{"model_id": "baseline/borderline_decoy", "slop_index": 24.5, "task_id": "prose_06_cli_readme_intro", "track": "prose", "word_count": 106}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_06_cli_readme_intro", "track": "prose", "word_count": 125}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_06_cli_readme_intro", "track": "prose", "word_count": 90}
+{"model_id": "baseline/slop_control", "slop_index": 100.0, "task_id": "prose_06_cli_readme_intro", "track": "prose", "word_count": 92}
+{"model_id": "baseline/borderline_decoy", "slop_index": 25.45, "task_id": "prose_07_arch_tradeoff_memo", "track": "prose", "word_count": 110}
+{"model_id": "baseline/craft_authored", "slop_index": 0.0, "task_id": "prose_07_arch_tradeoff_memo", "track": "prose", "word_count": 164}
+{"model_id": "baseline/craft_minimal", "slop_index": 0.0, "task_id": "prose_07_arch_tradeoff_memo", "track": "prose", "word_count": 128}
+{"model_id": "baseline/slop_control", "slop_index": 100.0, "task_id": "prose_07_arch_tradeoff_memo", "track": "prose", "word_count": 84}
+{"desktop_overflow_px": 0, "dom_slop_index": 46.5, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_01_doc_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 1.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_01_doc_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 1.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_01_doc_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 93.5, "mobile_overflow_px": 474, "model_id": "baseline/slop_control", "task_id": "ui_01_doc_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 42.5, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_02_roofline_autopsy", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_02_roofline_autopsy", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 4.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_02_roofline_autopsy", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 80.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_02_roofline_autopsy", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 47.0, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_03_rfc_blast_radius", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_03_rfc_blast_radius", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_03_rfc_blast_radius", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 92.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_03_rfc_blast_radius", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 45.5, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_04_chapter_reader", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 7.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_04_chapter_reader", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 7.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_04_chapter_reader", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 92.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_04_chapter_reader", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 62.0, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_05_campaign_budget_debugger", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 4.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_05_campaign_budget_debugger", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 7.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_05_campaign_budget_debugger", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 94.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_05_campaign_budget_debugger", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 42.5, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_06_agent_quota_console", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_06_agent_quota_console", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_06_agent_quota_console", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 92.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_06_agent_quota_console", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 41.0, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_07_pr_numerical_diff_review", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_07_pr_numerical_diff_review", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_07_pr_numerical_diff_review", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 92.5, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_07_pr_numerical_diff_review", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 47.0, "mobile_overflow_px": 0, "model_id": "baseline/borderline_decoy", "task_id": "ui_08_incident_soak_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 0.0, "mobile_overflow_px": 0, "model_id": "baseline/craft_authored", "task_id": "ui_08_incident_soak_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 4.5, "mobile_overflow_px": 0, "model_id": "baseline/craft_minimal", "task_id": "ui_08_incident_soak_triage", "track": "ui"}
+{"desktop_overflow_px": 0, "dom_slop_index": 93.75, "mobile_overflow_px": 450, "model_id": "baseline/slop_control", "task_id": "ui_08_incident_soak_triage", "track": "ui"}
