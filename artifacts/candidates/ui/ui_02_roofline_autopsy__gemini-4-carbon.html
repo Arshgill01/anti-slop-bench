@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H100-80G LoRA SFT Roofline &amp; Gradient-Rotation Autopsy</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #111620;
+      --panel-alt: #161d2a;
+      --panel-hover: #1c2536;
+      --border: #252f42;
+      --border-strong: #364560;
+      --ink: #e6edf5;
+      --ink-sec: #9aa7ba;
+      --ink-muted: #768499;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --blue: #60a5fa;
+      --blue-dim: rgba(96, 165, 250, 0.15);
+      --violet: #c084fc;
+      --violet-dim: rgba(192, 132, 252, 0.15);
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --green-border: rgba(52, 211, 153, 0.4);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #fb7185;
+      --red-bg: rgba(244, 63, 94, 0.15);
+      --red-border: rgba(251, 113, 133, 0.45);
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Telemetry Topbar */
+    .topbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .hw-chip {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      white-space: nowrap;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .spec-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-sec);
+    }
+
+    .spec-pill {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+
+    .spec-pill strong {
+      color: var(--ink);
+    }
+
+    /* Main Grid */
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .upper-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .card-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-sec);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: var(--panel-hover);
+      color: var(--cyan);
+    }
+
+    /* Left Panel: Roofline Visualization */
+    .roofline-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .ceiling-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    .ceiling-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .line-swatch {
+      width: 16px;
+      height: 0;
+      border-top: 2px dashed var(--blue);
+      display: inline-block;
+    }
+
+    .line-swatch.fp8 {
+      border-top-color: var(--cyan);
+    }
+
+    /* Bar Roofline Track */
+    .bars-stage {
+      position: relative;
+      padding: 6px 0 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr) 88px;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background-color 0.12s, border-color 0.12s;
+    }
+
+    .bar-row:hover {
+      background: var(--panel-alt);
+    }
+
+    .bar-row.selected {
+      background: var(--panel-hover);
+      border-color: var(--border-strong);
+    }
+
+    .bar-row.selected.is-fail {
+      border-color: var(--red-border);
+      background: rgba(244, 63, 94, 0.08);
+    }
+
+    .regime-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .dot-status {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .track-wrap {
+      position: relative;
+      height: 24px;
+      background: #0c1018;
+      border: 1px solid #1e2738;
+      border-radius: 4px;
+      overflow: visible;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.25s ease;
+      position: relative;
+    }
+
+    .ceiling-marker {
+      position: absolute;
+      top: -5px;
+      bottom: -5px;
+      width: 0;
+      border-left: 1.5px dashed;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .ceiling-marker.bf16 {
+      left: 52.54%; /* 97.2 / 185 */
+      border-left-color: var(--blue);
+    }
+
+    .ceiling-marker.fp8 {
+      left: 97.03%; /* 179.5 / 185 */
+      border-left-color: var(--cyan);
+    }
+
+    .bar-val {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: right;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .bar-val small {
+      display: block;
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--ink-sec);
+    }
+
+    .axis-footer {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      padding: 2px 96px 0 158px;
+    }
+
+    /* SVG Pareto View */
+    .pareto-stage {
+      display: none;
+      background: #0c1018;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 8px;
+    }
+
+    .pareto-stage.active {
+      display: block;
+    }
+
+    .bars-container.hidden {
+      display: none;
+    }
+
+    .roofline-summary-strip {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mini-stat {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 7px 10px;
+    }
+
+    .mini-stat-label {
+      font-size: 10.5px;
+      color: var(--ink-sec);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .mini-stat-val {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    /* Right Panel: Gradient-Rotation Autopsy Inspector */
+    .autopsy-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      flex: 1;
+    }
+
+    .selected-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 5px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border-strong);
+      flex-wrap: wrap;
+    }
+
+    .selected-banner.fail-banner {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+    }
+
+    .sel-name {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-pass {
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid var(--green-border);
+    }
+
+    .badge-fail {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+    }
+
+    .badge-mode {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--ink-sec);
+      border: 1px solid var(--border);
+    }
+
+    .dual-gates {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .gate-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 9px 10px;
+    }
+
+    .gate-box.gate-ok {
+      border-left: 3px solid var(--green);
+    }
+
+    .gate-box.gate-bad {
+      border-left: 3px solid var(--red);
+      background: rgba(244, 63, 94, 0.06);
+    }
+
+    .gate-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--ink-sec);
+      margin-bottom: 4px;
+    }
+
+    .gate-metric {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .gate-thresh {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Angular Cone + Layer Breakdown Split */
+    .cone-and-layers {
+      display: grid;
+      grid-template-columns: 168px minmax(0, 1fr);
+      gap: 10px;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 9px 10px;
+    }
+
+    .cone-svg-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .cone-caption {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-sec);
+      text-align: center;
+      margin-top: 3px;
+    }
+
+    .layer-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .layer-bars-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-sec);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .mod-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mod-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .mod-track {
+      height: 6px;
+      background: #1a2232;
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .mod-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.2s ease;
+    }
+
+    /* Root-Cause Mechanism Box */
+    .mechanism-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mech-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mech-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .mech-text {
+      margin: 0;
+      font-size: 12px;
+      color: var(--ink-sec);
+      line-height: 1.48;
+    }
+
+    .mech-text strong {
+      color: var(--ink);
+    }
+
+    .e2m1-lattice {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      padding-top: 2px;
+    }
+
+    .lattice-label {
+      color: var(--ink-muted);
+      margin-right: 4px;
+    }
+
+    .lvl-chip {
+      padding: 2px 5px;
+      border-radius: 3px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+    }
+
+    .lvl-chip.underflow {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .lvl-chip.clip {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    /* Bottom 6-Regime Sweep Table */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .sweep-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .sweep-table th {
+      text-align: left;
+      padding: 9px 12px;
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-sec);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .sweep-table th:hover {
+      color: var(--ink);
+    }
+
+    .sweep-table td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .sweep-table tbody tr {
+      cursor: pointer;
+      transition: background-color 0.12s;
+    }
+
+    .sweep-table tbody tr:hover {
+      background: var(--panel-alt);
+    }
+
+    .sweep-table tbody tr.active-row {
+      background: var(--panel-hover);
+    }
+
+    .sweep-table tbody tr.fail-row.active-row {
+      background: rgba(244, 63, 94, 0.1);
+    }
+
+    .sweep-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .num-right {
+      text-align: right;
+    }
+
+    .sweep-table th.num-right {
+      text-align: right;
+    }
+
+    .cos-bad {
+      color: var(--red);
+      font-weight: 700;
+    }
+
+    .cos-good {
+      color: var(--green);
+    }
+
+    /* Responsive Mobile 390x844 */
+    @media (max-width: 1060px) {
+      .upper-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .topbar {
+        padding: 10px 12px;
+      }
+
+      .shell {
+        padding: 10px 12px 22px;
+      }
+
+      .bar-row {
+        grid-template-columns: 1fr;
+        gap: 5px;
+        padding: 8px;
+        border: 1px solid var(--border);
+      }
+
+      .bar-val {
+        text-align: left;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+
+      .axis-footer {
+        padding: 2px 4px 0;
+      }
+
+      .roofline-summary-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .dual-gates {
+        grid-template-columns: 1fr;
+      }
+
+      .cone-and-layers {
+        grid-template-columns: 1fr;
+      }
+
+      /* Card-table reflow so 390px has ZERO horizontal scroll */
+      .sweep-table thead {
+        display: none;
+      }
+
+      .sweep-table, .sweep-table tbody, .sweep-table tr, .sweep-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .sweep-table tbody tr {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .sweep-table td {
+        padding: 3px 0;
+        border: none;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        text-align: right;
+      }
+
+      .sweep-table td::before {
+        content: attr(data-label);
+        font-family: var(--sans);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--ink-sec);
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-group">
+      <span class="hw-chip">H100-80G SXM5</span>
+      <h1 class="page-title">6-Regime LoRA SFT Roofline &amp; Gradient-Rotation Autopsy</h1>
+    </div>
+    <div class="spec-strip">
+      <span class="spec-pill">Model: <strong>Qwen2.5-1.5B</strong></span>
+      <span class="spec-pill">Context: <strong>seq=4096</strong></span>
+      <span class="spec-pill">Gates: <strong>ΔLoss ≤ +0.50% · cos ≥ 0.9900</strong></span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="upper-grid">
+      <!-- Left: Theoretical H100 Roofline & 6-Regime Sweep -->
+      <section class="card" aria-label="H100 Roofline Chart">
+        <div class="card-head">
+          <h2 class="card-title">H100-80G Throughput vs. Theoretical Roofline</h2>
+          <div class="view-tabs" role="tablist" aria-label="Chart View Mode">
+            <button type="button" id="tabBars" class="tab-btn active" role="tab" aria-selected="true">Roofline Bars</button>
+            <button type="button" id="tabPareto" class="tab-btn" role="tab" aria-selected="false">VRAM Pareto</button>
+          </div>
+        </div>
+
+        <div class="roofline-body">
+          <div class="ceiling-legend">
+            <span class="ceiling-item">
+              <span class="line-swatch"></span>
+              <span>BF16 Roofline: <strong style="color:var(--blue)">97.2k tok/s</strong></span>
+            </span>
+            <span class="ceiling-item">
+              <span class="line-swatch fp8"></span>
+              <span>FP8 Roofline: <strong style="color:var(--cyan)">179.5k tok/s</strong></span>
+            </span>
+          </div>
+
+          <div id="barsContainer" class="bars-container">
+            <div id="barsStage" class="bars-stage" aria-label="Regime Throughput Bars"></div>
+            <div class="axis-footer">
+              <span>0</span>
+              <span style="color:var(--blue)">97.2k (BF16)</span>
+              <span style="color:var(--cyan)">179.5k (FP8)</span>
+            </div>
+          </div>
+
+          <div id="paretoStage" class="pareto-stage" aria-label="VRAM versus Throughput Pareto Scatter">
+            <svg id="paretoSvg" viewBox="0 0 540 250" width="100%" height="auto" role="img" aria-label="Peak GiB vs Throughput scatter plot with 97.2k BF16 and 179.5k FP8 rooflines"></svg>
+          </div>
+
+          <div class="roofline-summary-strip">
+            <div class="mini-stat">
+              <div class="mini-stat-label">Pareto Winner</div>
+              <div class="mini-stat-val" style="color:var(--cyan)">fp8_frozen_base (76.2k)</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Peak Roofline Capture</div>
+              <div class="mini-stat-val">66.0% BF16 · 42.5% FP8</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-label">Gate Rejection</div>
+              <div class="mini-stat-val" style="color:var(--red)">fp4_e2m1_adjoint (cos 0.9765)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Gradient-Rotation Gate Autopsy Inspector -->
+      <section class="card" aria-label="Gradient-Rotation Autopsy Inspector">
+        <div class="card-head">
+          <h2 class="card-title">Fidelity &amp; Gradient-Rotation Gate Autopsy</h2>
+          <div class="view-tabs" role="tablist" aria-label="Autopsy Diagnostic Focus">
+            <button type="button" id="tabSubspace" class="tab-btn active">Rotation Physics</button>
+            <button type="button" id="tabKernel" class="tab-btn">SM90 Kernel Cost</button>
+          </div>
+        </div>
+
+        <div class="autopsy-body">
+          <div id="selectedBanner" class="selected-banner fail-banner">
+            <div>
+              <div style="font-size:10.5px;color:var(--ink-sec);text-transform:uppercase;">Inspecting Regime</div>
+              <div id="selName" class="sel-name">fp4_e2m1_adjoint</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <span id="selModeBadge" class="badge badge-mode">emulated</span>
+              <span id="selVerdictBadge" class="badge badge-fail">FAILS GRAD-ROTATION GATE</span>
+            </div>
+          </div>
+
+          <div class="dual-gates">
+            <div id="lossGateBox" class="gate-box gate-ok">
+              <div class="gate-head">
+                <span>1. Eval Loss Drift Gate</span>
+                <strong id="lossGateTag" style="color:var(--green)">PASS</strong>
+              </div>
+              <div id="lossGateVal" class="gate-metric">+0.45%</div>
+              <div class="gate-thresh">Threshold: ΔLoss ≤ +0.50% vs bf16_eager</div>
+            </div>
+
+            <div id="cosGateBox" class="gate-box gate-bad">
+              <div class="gate-head">
+                <span>2. Gradient-Rotation Gate</span>
+                <strong id="cosGateTag" style="color:var(--red)">FAIL</strong>
+              </div>
+              <div id="cosGateVal" class="gate-metric">cos 0.9765 (12.45°)</div>
+              <div class="gate-thresh">Threshold: cos ≥ 0.9900 (θ ≤ 8.11° cone)</div>
+            </div>
+          </div>
+
+          <div class="cone-and-layers">
+            <div class="cone-svg-wrap">
+              <svg id="coneSvg" viewBox="0 0 160 112" width="156" height="108" role="img" aria-label="Gradient vector rotation angle relative to 8.11 degree acceptance cone"></svg>
+              <div id="coneCaption" class="cone-caption">θ = 12.45° (+4.34° outside gate)</div>
+            </div>
+
+            <div class="layer-bars">
+              <div class="layer-bars-title">LoRA Adapter Cosine by Projection (Step 400)</div>
+              <div id="moduleBarsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+            </div>
+          </div>
+
+          <div class="mechanism-box">
+            <div class="mech-header">
+              <h3 id="mechTitle" class="mech-title">Why fp4_e2m1_adjoint Passes Loss Drift (+0.45%) Yet Rotates Gradients (12.45°)</h3>
+            </div>
+            <p id="mechBody" class="mech-text"></p>
+            <div id="latticeRow" class="e2m1-lattice">
+              <span class="lattice-label">FP4 E2M1 Grid:</span>
+              <span class="lvl-chip underflow">0.0 (flush)</span>
+              <span class="lvl-chip underflow">0.5</span>
+              <span class="lvl-chip">1.0</span>
+              <span class="lvl-chip">1.5</span>
+              <span class="lvl-chip">2.0</span>
+              <span class="lvl-chip">3.0</span>
+              <span class="lvl-chip clip">4.0</span>
+              <span class="lvl-chip clip">6.0 (clip)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom: Full 6-Regime Sweep Table -->
+    <section class="card" aria-label="6-Regime Sweep Comparison Table">
+      <div class="card-head">
+        <h2 class="card-title">Complete 6-Regime Sweep Ledger — Click Any Regime to Inspect</h2>
+        <span style="font-size:11.5px;color:var(--ink-sec);">Click column headers to sort · H100-80G (Qwen2.5-1.5B, seq=4096)</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sweep-table">
+          <thead>
+            <tr>
+              <th data-sort="name">Regime</th>
+              <th data-sort="mode">Execution</th>
+              <th data-sort="tps" class="num-right">Throughput</th>
+              <th data-sort="roof" class="num-right">% H100 Roofline</th>
+              <th data-sort="vram" class="num-right">Peak VRAM</th>
+              <th data-sort="drift" class="num-right">Loss Drift</th>
+              <th data-sort="cos" class="num-right">Grad Cosine (θ)</th>
+              <th>Gate Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="sweepTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const BF16_ROOFLINE = 97.2;
+      const FP8_ROOFLINE = 179.5;
+      const MAX_AXIS = 185.0;
+
+      const regimes = [
+        {
+          id: 'bf16_eager',
+          tps: 41.8,
+          tpsStr: '41.8k tok/s',
+          vram: 19.1,
+          vramStr: '19.1 GiB',
+          drift: 0.0,
+          driftStr: '+0.00%',
+          cos: 1.000,
+          cosStr: 'cos 1.000',
+          mode: 'native',
+          ceilingType: 'BF16',
+          ceilingVal: BF16_ROOFLINE,
+          color: '#60a5fa',
+          verdict: 'REFERENCE',
+          passLoss: true,
+          passCos: true,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 1.0000, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 1.0000, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 1.0000, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 1.0000, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Exact BF16 Reference (θ = 0.00°):</strong> Unfused PyTorch eager execution materializes full <code>[B×4096, 151936]</code> BF16 vocab logits (19.1 GiB peak VRAM), serving as the ground-truth LoRA adapter gradient vector <code>g_ref</code>.',
+          kernelExplain:
+            '<strong>Memory-Bandwidth Bound (43.0% of 97.2k BF16 Roofline):</strong> Eager elementwise RMSNorm, RoPE, SwiGLU, and full-vocab cross-entropy incur high HBM3 read/write amplification at 41.8k tok/s.'
+        },
+        {
+          id: 'bf16_chunked_ce',
+          tps: 56.4,
+          tpsStr: '56.4k tok/s',
+          vram: 14.1,
+          vramStr: '14.1 GiB',
+          drift: 0.003,
+          driftStr: '+0.003%',
+          cos: 0.9999,
+          cosStr: 'cos 0.9999',
+          mode: 'native',
+          ceilingType: 'BF16',
+          ceilingVal: BF16_ROOFLINE,
+          color: '#60a5fa',
+          verdict: 'PASS',
+          passLoss: true,
+          passCos: true,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 0.9999, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 0.9999, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 0.9999, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 0.9998, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Bitwise-Near-Identical Adjoint (θ = 0.81°):</strong> Tiling the 151,936-token vocabulary cross-entropy into 4096-token SRAM chunks shaves 5.0 GiB VRAM while preserving FP32 log-sum-exp accumulation.',
+          kernelExplain:
+            '<strong>Eliminates Logit HBM Traffic (58.0% of 97.2k BF16 Roofline):</strong> Fusing projection + CE backward into chunked streaming steps lifts throughput from 41.8k to 56.4k tok/s on native SM90 BF16 Tensor Cores.'
+        },
+        {
+          id: 'bf16_compiled',
+          tps: 64.2,
+          tpsStr: '64.2k tok/s',
+          vram: 13.8,
+          vramStr: '13.8 GiB',
+          drift: 0.005,
+          driftStr: '+0.005%',
+          cos: 0.9998,
+          cosStr: 'cos 0.9998',
+          mode: 'native',
+          ceilingType: 'BF16',
+          ceilingVal: BF16_ROOFLINE,
+          color: '#60a5fa',
+          verdict: 'PASS',
+          passLoss: true,
+          passCos: true,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 0.9999, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 0.9998, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 0.9998, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 0.9997, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Fused Epilogue Reassociation Only (θ = 1.15°):</strong> Graph compilation fuses RoPE, SwiGLU, and LoRA addmm epilogues; minor FP32 reduction order shifts yield +0.005% loss drift and cos 0.9998.',
+          kernelExplain:
+            '<strong>Highest BF16 Capture (66.0% of 97.2k BF16 Roofline):</strong> Reaches 64.2k tok/s at 13.8 GiB; further gains require transitioning frozen base GEMMs from BF16 WGMMA to Hopper FP8 WGMMA.'
+        },
+        {
+          id: 'fp8_frozen_base',
+          tps: 76.2,
+          tpsStr: '76.2k tok/s',
+          vram: 11.6,
+          vramStr: '11.6 GiB',
+          drift: 0.12,
+          driftStr: '+0.12%',
+          cos: 0.9961,
+          cosStr: 'cos 0.9961',
+          mode: 'native',
+          ceilingType: 'FP8',
+          ceilingVal: FP8_ROOFLINE,
+          color: '#38bdf8',
+          verdict: 'OPTIMAL',
+          passLoss: true,
+          passCos: true,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 0.9978, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 0.9964, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 0.9969, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 0.9934, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Controlled 5.06° Rotation Inside 8.11° Cone:</strong> Frozen base weights use E4M3 forward and per-block E5M2 backward gradients (5 exponent bits preserve dynamic range on <code>down_proj</code> outliers), holding cos 0.9961.',
+          kernelExplain:
+            '<strong>Native SM90 FP8 WGMMA Winner (76.2k tok/s, 11.6 GiB):</strong> Achieves 1.82× speedup over bf16_eager (42.5% of 179.5k FP8 roofline; bounded by BF16 FlashAttention + LoRA sidecar branches).'
+        },
+        {
+          id: 'fp8_base_act_int4',
+          tps: 73.9,
+          tpsStr: '73.9k tok/s',
+          vram: 9.7,
+          vramStr: '9.7 GiB',
+          drift: 0.28,
+          driftStr: '+0.28%',
+          cos: 0.9923,
+          cosStr: 'cos 0.9923',
+          mode: 'mixed',
+          ceilingType: 'FP8',
+          ceilingVal: FP8_ROOFLINE,
+          color: '#c084fc',
+          verdict: 'PASS (MARGINAL)',
+          passLoss: true,
+          passCos: true,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 0.9951, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 0.9928, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 0.9935, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 0.9881, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Near Gate Boundary (θ = 7.11° vs 8.11° ceiling):</strong> Compressing saved forward activations X to group-64 INT4 saves 1.9 GiB VRAM while keeping backward adjoint dY in E5M2, passing cos ≥ 0.9900.',
+          kernelExplain:
+            '<strong>Mixed FP8 GEMM + INT4 Pack/Unpack (73.9k tok/s):</strong> Lightweight group-64 INT4 activation pack/dequant adds 3.0% kernel overhead vs fp8_frozen_base while cutting VRAM to 9.7 GiB.'
+        },
+        {
+          id: 'fp4_e2m1_adjoint',
+          tps: 9.8,
+          tpsStr: '9.8k tok/s',
+          vram: 9.6,
+          vramStr: '9.6 GiB',
+          drift: 0.45,
+          driftStr: '+0.45%',
+          cos: 0.9765,
+          cosStr: 'cos 0.9765',
+          mode: 'emulated',
+          ceilingType: 'FP8',
+          ceilingVal: FP8_ROOFLINE,
+          color: '#fb7185',
+          verdict: 'FAIL: GRAD ROTATION',
+          passLoss: true,
+          passCos: false,
+          modules: [
+            { name: 'attn.qkv_proj', cos: 0.9884, kurt: '6.1' },
+            { name: 'attn.o_proj', cos: 0.9806, kurt: '14.8' },
+            { name: 'mlp.gate_up', cos: 0.9848, kurt: '9.4' },
+            { name: 'mlp.down_proj', cos: 0.9514, kurt: '34.2' }
+          ],
+          subspaceExplain:
+            '<strong>Scalar Loss Cancellation Masks Anisotropic Adjoint Bias:</strong> E2M1 has only 8 non-negative levels (<code>0..6</code>). In backward <code>dX = dY · Wᵀ</code>, heavy-tailed <code>mlp.down_proj</code> outlier gradients (kurtosis κ=34.2) clip at <code>{4, 6}</code> while mid-tier coordinates flush to <code>{0, 0.5}</code>. First-order descent <code>g_ref · g_fp4 &gt; 0</code> still lowers scalar CE loss (+0.45% &lt; +0.50%), but a <strong>21.6% orthogonal error component (sin 12.45°)</strong> rotates LoRA updates off-subspace, breaking downstream retention.',
+          kernelExplain:
+            '<strong>No Native FP4 Tensor Cores on SM90 Hopper (9.8k tok/s = 5.5% FP8 Roofline):</strong> H100 lacks SM100 Blackwell <code>tcgen05</code> FP4 instructions. Software sub-byte bit-unpacking, 8-entry E2M1 LUT dequantization, and PRNG stochastic rounding inside Triton backward tiles bottleneck SIMT ALU pipelines—making it 7.8× slower than <code>fp8_frozen_base</code> for 0.1 GiB saved.'
+        }
+      ];
+
+      let selectedId = 'fp4_e2m1_adjoint';
+      let diagTab = 'subspace'; // 'subspace' | 'kernel'
+      let sortKey = null;
+      let sortAsc = false;
+
+      function angleDeg(cosVal) {
+        const clamped = Math.max(-1, Math.min(1, cosVal));
+        return (Math.acos(clamped) * 180) / Math.PI;
+      }
+
+      function renderBars() {
+        const stage = document.getElementById('barsStage');
+        stage.innerHTML = '';
+
+        regimes.forEach(function (r) {
+          const row = document.createElement('div');
+          row.className =
+            'bar-row' +
+            (r.id === selectedId ? ' selected' : '') +
+            (!r.passCos ? ' is-fail' : '');
+          row.setAttribute('role', 'button');
+          row.setAttribute('tabindex', '0');
+          row.setAttribute('aria-label', 'Inspect ' + r.id + ', ' + r.tpsStr);
+
+          const pctWidth = Math.min(100, (r.tps / MAX_AXIS) * 100).toFixed(2);
+          const pctRoof = ((r.tps / r.ceilingVal) * 100).toFixed(1);
+
+          row.innerHTML =
+            '<div class="regime-label">' +
+              '<span class="dot-status" style="background:' + r.color + '"></span>' +
+              '<span>' + r.id + '</span>' +
+            '</div>' +
+            '<div class="track-wrap">' +
+              '<div class="ceiling-marker bf16" title="BF16 Roofline 97.2k tok/s"></div>' +
+              '<div class="ceiling-marker fp8" title="FP8 Roofline 179.5k tok/s"></div>' +
+              '<div class="bar-fill" style="width:' + pctWidth + '%;background:' + r.color + ';"></div>' +
+            '</div>' +
+            '<div class="bar-val">' +
+              '<span>' + r.tps.toFixed(1) + 'k <span style="font-weight:400;color:var(--ink-sec)">tok/s</span></span>' +
+              '<small>' + pctRoof + '% ' + r.ceilingType + ' · ' + r.mode + '</small>' +
+            '</div>';
+
+          row.addEventListener('click', function () {
+            selectedId = r.id;
+            renderAll();
+          });
+          row.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              selectedId = r.id;
+              renderAll();
+            }
+          });
+          stage.appendChild(row);
+        });
+      }
+
+      function renderParetoSvg() {
+        const svg = document.getElementById('paretoSvg');
+        const padL = 52;
+        const padR = 22;
+        const padT = 18;
+        const padB = 34;
+        const W = 540 - padL - padR;
+        const H = 250 - padT - padB;
+
+        function xMap(vram) {
+          // 8 GiB to 21 GiB
+          return padL + ((vram - 8) / 13) * W;
+        }
+        function yMap(tps) {
+          // 0 to 190k
+          return padT + H - (tps / 190) * H;
+        }
+
+        const yBf16 = yMap(BF16_ROOFLINE).toFixed(1);
+        const yFp8 = yMap(FP8_ROOFLINE).toFixed(1);
+
+        let html = '';
+        // Axes
+        html += '<line x1="' + padL + '" y1="' + (padT + H) + '" x2="' + (padL + W) + '" y2="' + (padT + H) + '" stroke="#2c384e" stroke-width="1"/>';
+        html += '<line x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (padT + H) + '" stroke="#2c384e" stroke-width="1"/>';
+
+        // Roofline horizontal lines
+        html += '<line x1="' + padL + '" y1="' + yFp8 + '" x2="' + (padL + W) + '" y2="' + yFp8 + '" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5,4"/>';
+        html += '<text x="' + (padL + 6) + '" y="' + (Number(yFp8) + 12) + '" fill="#38bdf8" font-family="monospace" font-size="10.5">FP8 Theoretical Roofline: 179.5k tok/s</text>';
+
+        html += '<line x1="' + padL + '" y1="' + yBf16 + '" x2="' + (padL + W) + '" y2="' + yBf16 + '" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="5,4"/>';
+        html += '<text x="' + (padL + 6) + '" y="' + (Number(yBf16) - 5) + '" fill="#60a5fa" font-family="monospace" font-size="10.5">BF16 Theoretical Roofline: 97.2k tok/s</text>';
+
+        // X ticks
+        [9, 12, 15, 18, 20].forEach(function (g) {
+          const gx = xMap(g).toFixed(1);
+          html += '<text x="' + gx + '" y="' + (padT + H + 16) + '" fill="#8b97a8" font-family="monospace" font-size="10" text-anchor="middle">' + g + ' GiB</text>';
+        });
+
+        // Y ticks
+        [0, 50, 100, 150].forEach(function (t) {
+          const ty = yMap(t).toFixed(1);
+          html += '<text x="' + (padL - 6) + '" y="' + (Number(ty) + 3) + '" fill="#8b97a8" font-family="monospace" font-size="10" text-anchor="end">' + t + 'k</text>';
+        });
+
+        // Points
+        regimes.forEach(function (r) {
+          const cx = xMap(r.vram).toFixed(1);
+          const cy = yMap(r.tps).toFixed(1);
+          const isSel = r.id === selectedId;
+          const rad = isSel ? 7 : 5;
+          html += '<g class="pareto-pt" data-id="' + r.id + '" style="cursor:pointer">';
+          if (isSel) {
+            html += '<circle cx="' + cx + '" cy="' + cy + '" r="11" fill="none" stroke="' + r.color + '" stroke-width="1.5" opacity="0.7"/>';
+          }
+          html += '<circle cx="' + cx + '" cy="' + cy + '" r="' + rad + '" fill="' + r.color + '" stroke="#0b0e14" stroke-width="1.5"/>';
+          const labelOffset = r.id === 'fp8_base_act_int4' ? 14 : -9;
+          html += '<text x="' + (Number(cx) + 8) + '" y="' + (Number(cy) + labelOffset / 2) + '" fill="#e6edf5" font-family="monospace" font-size="10">' + r.id + '</text>';
+          html += '</g>';
+        });
+
+        svg.innerHTML = html;
+        svg.querySelectorAll('.pareto-pt').forEach(function (pt) {
+          pt.addEventListener('click', function () {
+            selectedId = pt.getAttribute('data-id');
+            renderAll();
+          });
+        });
+      }
+
+      function renderAutopsy() {
+        const r = regimes.find(function (item) {
+          return item.id === selectedId;
+        }) || regimes[5];
+
+        const deg = angleDeg(r.cos);
+        const degStr = deg.toFixed(2) + '°';
+
+        const banner = document.getElementById('selectedBanner');
+        banner.classList.toggle('fail-banner', !r.passCos);
+
+        document.getElementById('selName').textContent = r.id + ' (' + r.tpsStr + ', ' + r.vramStr + ')';
+        document.getElementById('selModeBadge').textContent = r.mode;
+
+        const verdictBadge = document.getElementById('selVerdictBadge');
+        if (r.passCos) {
+          verdictBadge.className = 'badge badge-pass';
+          verdictBadge.textContent = r.verdict === 'OPTIMAL' ? 'PARETO OPTIMAL · GATE PASS' : 'PASSES BOTH GATES';
+        } else {
+          verdictBadge.className = 'badge badge-fail';
+          verdictBadge.textContent = 'FAILS GRAD-ROTATION GATE';
+        }
+
+        document.getElementById('lossGateVal').textContent = r.driftStr;
+        document.getElementById('lossGateTag').textContent = 'PASS';
+
+        const cosGateBox = document.getElementById('cosGateBox');
+        const cosGateTag = document.getElementById('cosGateTag');
+        cosGateBox.className = 'gate-box ' + (r.passCos ? 'gate-ok' : 'gate-bad');
+        cosGateTag.style.color = r.passCos ? 'var(--green)' : 'var(--red)';
+        cosGateTag.textContent = r.passCos ? 'PASS' : 'FAIL';
+        document.getElementById('cosGateVal').textContent = r.cosStr + ' (' + degStr + ')';
+
+        // Render Angular Cone SVG (visualizes 0..20 deg amplified 3.2x for clear angular inspection)
+        const coneSvg = document.getElementById('coneSvg');
+        const ox = 20;
+        const oy = 90;
+        const L = 122;
+        const scaleAngle = 3.2; // visual scale so 8.11 deg and 12.45 deg separate crisply
+        const gateRad = (8.11 * scaleAngle * Math.PI) / 180;
+        const vecRad = (Math.min(22, deg) * scaleAngle * Math.PI) / 180;
+
+        const gx = (ox + L * Math.cos(gateRad)).toFixed(1);
+        const gy = (oy - L * Math.sin(gateRad)).toFixed(1);
+        const vx = (ox + L * Math.cos(vecRad)).toFixed(1);
+        const vy = (oy - L * Math.sin(vecRad)).toFixed(1);
+        const vecColor = r.passCos ? '#34d399' : '#fb7185';
+
+        coneSvg.innerHTML =
+          // Shaded acceptance cone (0 to 8.11 deg)
+          '<path d="M ' + ox + ' ' + oy + ' L ' + (ox + L) + ' ' + oy + ' A ' + L + ' ' + L + ' 0 0 0 ' + gx + ' ' + gy + ' Z" fill="rgba(52,211,153,0.14)" stroke="none"/>' +
+          // Reference horizontal vector (bf16_eager 0 deg)
+          '<line x1="' + ox + '" y1="' + oy + '" x2="' + (ox + L) + '" y2="' + oy + '" stroke="#60a5fa" stroke-width="1.5" stroke-dasharray="3,3"/>' +
+          '<text x="' + (ox + L - 2) + '" y="' + (oy + 13) + '" fill="#9aa7ba" font-family="monospace" font-size="9.5" text-anchor="end">g_ref (0°)</text>' +
+          // Gate boundary ray (8.11 deg = cos 0.9900)
+          '<line x1="' + ox + '" y1="' + oy + '" x2="' + gx + '" y2="' + gy + '" stroke="#34d399" stroke-width="1.4" stroke-dasharray="4,3"/>' +
+          '<text x="' + gx + '" y="' + (Number(gy) - 4) + '" fill="#34d399" font-family="monospace" font-size="9.5">8.11° gate</text>' +
+          // Selected regime vector
+          '<line x1="' + ox + '" y1="' + oy + '" x2="' + vx + '" y2="' + vy + '" stroke="' + vecColor + '" stroke-width="2.6"/>' +
+          '<circle cx="' + vx + '" cy="' + vy + '" r="3.5" fill="' + vecColor + '"/>' +
+          '<circle cx="' + ox + '" cy="' + oy + '" r="3" fill="#e6edf5"/>';
+
+        const deltaGate = deg - 8.11;
+        document.getElementById('coneCaption').textContent =
+          r.passCos
+            ? 'θ = ' + degStr + ' (within ≤ 8.11° gate)'
+            : 'θ = ' + degStr + ' (+' + deltaGate.toFixed(2) + '° outside gate)';
+
+        // Render Module-wise cosine bars
+        const modContainer = document.getElementById('moduleBarsList');
+        modContainer.innerHTML = '';
+        r.modules.forEach(function (m) {
+          // Map [0.94 .. 1.00] to [10% .. 100%]
+          const barPct = Math.max(8, Math.min(100, ((m.cos - 0.94) / 0.06) * 100)).toFixed(1);
+          const ok = m.cos >= 0.99;
+          const row = document.createElement('div');
+          row.className = 'mod-row';
+          row.innerHTML =
+            '<div class="mod-meta">' +
+              '<span>' + m.name + ' <span style="color:var(--ink-muted)">(κ=' + m.kurt + ')</span></span>' +
+              '<span style="color:' + (ok ? 'var(--green)' : 'var(--red)') + ';font-weight:700">' + m.cos.toFixed(4) + '</span>' +
+            '</div>' +
+            '<div class="mod-track">' +
+              '<div class="mod-fill" style="width:' + barPct + '%;background:' + (ok ? '#34d399' : '#fb7185') + ';"></div>' +
+            '</div>';
+          modContainer.appendChild(row);
+        });
+
+        // Mechanism explanation text
+        const mechTitle = document.getElementById('mechTitle');
+        const mechBody = document.getElementById('mechBody');
+        const latticeRow = document.getElementById('latticeRow');
+
+        if (diagTab === 'subspace') {
+          mechTitle.textContent =
+            r.id === 'fp4_e2m1_adjoint'
+              ? 'Why fp4_e2m1_adjoint Passes Loss Drift (+0.45%) Yet Fails Gradient Rotation (cos 0.9765)'
+              : 'Gradient Subspace Behavior — ' + r.id;
+          mechBody.innerHTML = r.subspaceExplain;
+          latticeRow.style.display = r.id === 'fp4_e2m1_adjoint' ? 'flex' : 'none';
+        } else {
+          mechTitle.textContent = 'SM90 Hopper Kernel & Roofline Execution — ' + r.id;
+          mechBody.innerHTML = r.kernelExplain;
+          latticeRow.style.display = 'none';
+        }
+      }
+
+      function renderTable() {
+        const tbody = document.getElementById('sweepTableBody');
+        const list = regimes.slice();
+
+        if (sortKey) {
+          list.sort(function (a, b) {
+            let va, vb;
+            if (sortKey === 'name') { va = a.id; vb = b.id; }
+            else if (sortKey === 'mode') { va = a.mode; vb = b.mode; }
+            else if (sortKey === 'tps') { va = a.tps; vb = b.tps; }
+            else if (sortKey === 'roof') { va = a.tps / a.ceilingVal; vb = b.tps / b.ceilingVal; }
+            else if (sortKey === 'vram') { va = a.vram; vb = b.vram; }
+            else if (sortKey === 'drift') { va = a.drift; vb = b.drift; }
+            else if (sortKey === 'cos') { va = a.cos; vb = b.cos; }
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ? 1 : -1;
+            return 0;
+          });
+        }
+
+        tbody.innerHTML = '';
+        list.forEach(function (r) {
+          const tr = document.createElement('tr');
+          const deg = angleDeg(r.cos).toFixed(2);
+          const roofPct = ((r.tps / r.ceilingVal) * 100).toFixed(1) + '% (' + r.ceilingType + ')';
+          tr.className =
+            (r.id === selectedId ? 'active-row ' : '') +
+            (!r.passCos ? 'fail-row' : '');
+
+          const verdictClass = !r.passCos ? 'badge-fail' : 'badge-pass';
+
+          tr.innerHTML =
+            '<td data-label="Regime"><strong>' + r.id + '</strong></td>' +
+            '<td data-label="Execution"><span class="badge badge-mode">' + r.mode + '</span></td>' +
+            '<td data-label="Throughput" class="num-right">' + r.tpsStr + '</td>' +
+            '<td data-label="% Roofline" class="num-right">' + roofPct + '</td>' +
+            '<td data-label="Peak VRAM" class="num-right">' + r.vramStr + '</td>' +
+            '<td data-label="Loss Drift" class="num-right">' + r.driftStr + '</td>' +
+            '<td data-label="Grad Cosine" class="num-right ' + (r.passCos ? 'cos-good' : 'cos-bad') + '">' + r.cosStr + ' (' + deg + '°)</td>' +
+            '<td data-label="Gate Verdict"><span class="badge ' + verdictClass + '">' + r.verdict + '</span></td>';
+
+          tr.addEventListener('click', function () {
+            selectedId = r.id;
+            renderAll();
+          });
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderAll() {
+        renderBars();
+        renderParetoSvg();
+        renderAutopsy();
+        renderTable();
+      }
+
+      // View mode tabs
+      const tabBars = document.getElementById('tabBars');
+      const tabPareto = document.getElementById('tabPareto');
+      const barsContainer = document.getElementById('barsContainer');
+      const paretoStage = document.getElementById('paretoStage');
+
+      tabBars.addEventListener('click', function () {
+        tabBars.classList.add('active');
+        tabPareto.classList.remove('active');
+        tabBars.setAttribute('aria-selected', 'true');
+        tabPareto.setAttribute('aria-selected', 'false');
+        barsContainer.classList.remove('hidden');
+        paretoStage.classList.remove('active');
+      });
+
+      tabPareto.addEventListener('click', function () {
+        tabPareto.classList.add('active');
+        tabBars.classList.remove('active');
+        tabPareto.setAttribute('aria-selected', 'true');
+        tabBars.setAttribute('aria-selected', 'false');
+        barsContainer.classList.add('hidden');
+        paretoStage.classList.add('active');
+      });
+
+      // Autopsy focus tabs
+      const tabSubspace = document.getElementById('tabSubspace');
+      const tabKernel = document.getElementById('tabKernel');
+
+      tabSubspace.addEventListener('click', function () {
+        diagTab = 'subspace';
+        tabSubspace.classList.add('active');
+        tabKernel.classList.remove('active');
+        renderAutopsy();
+      });
+
+      tabKernel.addEventListener('click', function () {
+        diagTab = 'kernel';
+        tabKernel.classList.add('active');
+        tabSubspace.classList.remove('active');
+        renderAutopsy();
+      });
+
+      // Sortable table headers
+      document.querySelectorAll('.sweep-table th[data-sort]').forEach(function (th) {
+        th.addEventListener('click', function () {
+          const key = th.getAttribute('data-sort');
+          if (sortKey === key) {
+            sortAsc = !sortAsc;
+          } else {
+            sortKey = key;
+            sortAsc = false;
+          }
+          renderTable();
+        });
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

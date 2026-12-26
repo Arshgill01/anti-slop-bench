@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RFC-4821 Change Approval — Isolate UPS-B Feeder Breaker (Row 4)</title>
+<style>
+  :root {
+    --bg: #f2f4f7;
+    --surface: #ffffff;
+    --surface-2: #f8f9fb;
+    --ink: #111827;
+    --ink-2: #374151;
+    --ink-muted: #6b7280;
+    --border: #d1d5db;
+    --border-strong: #9ca3af;
+    --danger: #b91c1c;
+    --danger-bg: #fef2f2;
+    --danger-border: #fca5a5;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --warn-border: #fcd34d;
+    --safe: #15803d;
+    --safe-bg: #f0fdf4;
+    --safe-border: #86efac;
+    --slate: #1e293b;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    line-height: 1.48;
+    overflow-x: hidden;
+  }
+
+  .wrap {
+    max-width: 1340px;
+    margin: 0 auto;
+    padding: 16px 20px 56px;
+  }
+
+  /* Critical Blocking Banner */
+  .block-banner {
+    background: var(--danger-bg);
+    border: 1.5px solid var(--danger);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+
+  .block-banner.resolved {
+    background: var(--safe-bg);
+    border-color: var(--safe);
+  }
+
+  .block-banner.override-active {
+    background: var(--warn-bg);
+    border-color: var(--warn);
+  }
+
+  .hazard-bar {
+    height: 6px;
+    background: repeating-linear-gradient(
+      -45deg,
+      #b91c1c,
+      #b91c1c 10px,
+      #7f1d1d 10px,
+      #7f1d1d 20px
+    );
+  }
+
+  .block-banner.resolved .hazard-bar {
+    background: var(--safe);
+  }
+
+  .block-banner.override-active .hazard-bar {
+    background: repeating-linear-gradient(-45deg, #b45309, #b45309 10px, #78350f 10px, #78350f 20px);
+  }
+
+  .block-inner {
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .block-tag {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--danger);
+    text-transform: uppercase;
+  }
+
+  .block-banner.resolved .block-tag { color: var(--safe); }
+  .block-banner.override-active .block-tag { color: var(--warn); }
+
+  .block-title {
+    margin: 2px 0 4px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .block-desc {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+
+  .fault-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    background: #ffffff;
+    border: 1.5px solid var(--danger-border);
+    color: var(--danger);
+    padding: 7px 12px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .block-banner.resolved .fault-chip {
+    border-color: var(--safe-border);
+    color: var(--safe);
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(350px, 0.88fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 16px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .mono-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  /* Metadata Grid */
+  .meta-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-bottom: 1px solid var(--border);
+  }
+
+  .meta-cell {
+    padding: 11px 14px;
+    border-right: 1px solid var(--border);
+  }
+
+  .meta-cell:last-child { border-right: none; }
+
+  .meta-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .meta-val {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-top: 2px;
+    word-break: break-word;
+  }
+
+  .meta-val.danger { color: var(--danger); }
+  .meta-val.warn { color: var(--warn); }
+  .meta-val.safe { color: var(--safe); }
+
+  /* Topology Canvas */
+  .topo-body {
+    padding: 14px 16px 16px;
+  }
+
+  .topo-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .sim-btn {
+    appearance: none;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 5px;
+    border: 1px solid var(--danger);
+    background: var(--danger-bg);
+    color: var(--danger);
+    cursor: pointer;
+  }
+
+  .sim-btn[aria-pressed="true"] {
+    background: var(--danger);
+    color: #ffffff;
+  }
+
+  .topo-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #fcfcfd;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .node-detail {
+    margin-top: 12px;
+    padding: 10px 13px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+
+  .node-detail strong {
+    color: var(--ink);
+    font-family: var(--font-mono);
+  }
+
+  /* Dependency Conflict Evidence */
+  .conflict-list {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .conflict-row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--danger);
+    border-radius: 6px;
+    background: #ffffff;
+  }
+
+  .conflict-row.warn { border-left-color: var(--warn); }
+
+  .c-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--danger);
+  }
+
+  .conflict-row.warn .c-code { color: var(--warn); }
+
+  .c-text {
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+
+  .c-text strong { color: var(--ink); }
+
+  /* Resolution Panel (Right Column) */
+  .mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+
+  .mode-tab {
+    appearance: none;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    padding: 12px 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .mode-tab[aria-selected="true"] {
+    color: var(--ink);
+    background: var(--surface);
+    border-bottom-color: var(--safe);
+  }
+
+  .mode-tab.danger-tab[aria-selected="true"] {
+    color: var(--danger);
+    border-bottom-color: var(--danger);
+  }
+
+  .tab-panel {
+    padding: 16px;
+  }
+
+  .tab-panel[hidden] { display: none; }
+
+  .slot-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .slot-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    background: #ffffff;
+  }
+
+  .slot-opt.active {
+    border-color: var(--safe);
+    background: var(--safe-bg);
+  }
+
+  .slot-opt input {
+    margin-top: 3px;
+    accent-color: var(--safe);
+  }
+
+  .slot-time {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .slot-note {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 2px;
+  }
+
+  .slot-badge {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--safe);
+    background: #dcfce7;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-left: 6px;
+  }
+
+  /* Override Form */
+  .field {
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-2);
+    margin-bottom: 4px;
+  }
+
+  .field input[type="text"],
+  .field textarea {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    color: var(--ink);
+    background: #ffffff;
+  }
+
+  .field textarea {
+    min-height: 76px;
+    resize: vertical;
+  }
+
+  .two-col-inputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .ack-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px;
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: 6px;
+    margin-bottom: 14px;
+    font-size: 12.5px;
+    color: #7f1d1d;
+    cursor: pointer;
+  }
+
+  .ack-box input {
+    margin-top: 2px;
+    accent-color: var(--danger);
+  }
+
+  .action-btn {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 13.5px;
+    font-weight: 700;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+  }
+
+  .action-btn.safe {
+    background: var(--safe);
+    color: #ffffff;
+  }
+
+  .action-btn.safe:hover:not(:disabled) { background: #166534; }
+
+  .action-btn.danger {
+    background: var(--danger);
+    color: #ffffff;
+  }
+
+  .action-btn.danger:hover:not(:disabled) { background: #991b1b; }
+
+  .action-btn:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    cursor: not-allowed;
+  }
+
+  .audit-log {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--slate);
+    color: #e2e8f0;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    display: none;
+  }
+
+  .audit-log.visible { display: block; }
+
+  @media (max-width: 1024px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .wrap {
+      padding: 12px 12px 44px;
+    }
+
+    .block-inner {
+      padding: 12px 14px;
+    }
+
+    .block-title { font-size: 16.5px; }
+
+    .fault-chip {
+      width: 100%;
+      justify-content: center;
+      font-size: 11.5px;
+      white-space: normal;
+      text-align: center;
+    }
+
+    .meta-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .meta-cell:nth-child(2) { border-right: none; }
+    .meta-cell:nth-child(1),
+    .meta-cell:nth-child(2) { border-bottom: 1px solid var(--border); }
+
+    .conflict-row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+    }
+
+    .two-col-inputs {
+      grid-template-columns: 1fr;
+    }
+
+    .topo-body, .conflict-list, .tab-panel {
+      padding: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- Top Blocking Alert -->
+  <header class="block-banner" id="statusBanner" role="region" aria-label="Change approval status">
+    <div class="hazard-bar"></div>
+    <div class="block-inner">
+      <div>
+        <div class="block-tag" id="bannerTag">APPROVAL BLOCKED · CYCLIC SINGLE-FEED CONFLICT (N+0)</div>
+        <h1 class="block-title">RFC-4821: Isolate UPS-B Feeder Breaker (Row 4)</h1>
+        <p class="block-desc" id="bannerDesc">Active lock <strong>LOTO-918</strong> on <strong>PDU-3A</strong> (until 18:30 UTC) leaves <strong>Rack 4C (GPU-Cluster-East, 38.4 kW)</strong> on single-feed power. Opening UPS-B drops all load immediately.</p>
+      </div>
+      <div class="fault-chip" id="faultChip">FAULT PATH: UPS-B &rarr; STS-4 &rarr; Rack 4C</div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Live Electrical Blast Radius & Conflict Evidence -->
+    <div class="stack">
+      <section class="card" aria-label="Electrical topology and blast radius">
+        <div class="card-head">
+          <h2 class="card-title">Row 4 Dual-Feed Power Topology &amp; Blast Radius</h2>
+          <span class="mono-meta">Now: 16:45 UTC · LOTO-918 expires 18:30 UTC (1h 45m)</span>
+        </div>
+
+        <div class="meta-strip">
+          <div class="meta-cell">
+            <div class="meta-lbl">Active Lock</div>
+            <div class="meta-val danger">LOTO-918 (PDU-3A)</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-lbl">At-Risk Load</div>
+            <div class="meta-val danger">Rack 4C · 38.4 kW</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-lbl">Redundancy</div>
+            <div class="meta-val warn" id="redundancyStat">N+0 Single-Feed</div>
+          </div>
+          <div class="meta-cell">
+            <div class="meta-lbl">Proposed Window</div>
+            <div class="meta-val" id="windowStat">17:00–18:00 UTC</div>
+          </div>
+        </div>
+
+        <div class="topo-body">
+          <div class="topo-toolbar">
+            <span class="mono-meta">Click any bus/device to inspect lock &amp; load state</span>
+            <button type="button" class="sim-btn" id="simBtn" aria-pressed="false">Simulate Opening UPS-B Breaker</button>
+          </div>
+
+          <svg id="topoSvg" class="topo-svg" viewBox="0 0 720 275" role="img" aria-label="Electrical schematic showing Feed A locked by LOTO-918 at PDU-3A and Feed B single-feed fault path UPS-B to STS-4 to Rack 4C"></svg>
+
+          <div class="node-detail" id="nodeDetail">
+            <strong>Fault Path Analysis:</strong> <strong>UPS-B &rarr; STS-4 &rarr; Rack 4C</strong> is carrying 100% of the 38.4 kW GPU-Cluster-East load because Feed A (<code style="font-family:var(--font-mono)">UPS-A &rarr; PDU-3A</code>) is locked out under <strong>LOTO-918</strong> until 18:30 UTC.
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Blocking dependency evidence">
+        <div class="card-head">
+          <h2 class="card-title">Cyclic Dependency &amp; Lock Conflict Evidence</h2>
+          <span class="mono-meta">2 hard blockers</span>
+        </div>
+        <div class="conflict-list">
+          <div class="conflict-row">
+            <div class="c-code">LOTO-918</div>
+            <div class="c-text"><strong>PDU-3A (Feed A) is physically locked out</strong> for busbar thermography &amp; lug retorque (Owner: M. Kowalski, HV Ops). Earliest verified clearance and re-energization: <strong>18:30 UTC</strong>.</div>
+          </div>
+          <div class="conflict-row">
+            <div class="c-code">STS-4 / 4C</div>
+            <div class="c-text"><strong>Static Transfer Switch STS-4 has no healthy alternate source.</strong> Isolating UPS-B Feeder Breaker (Row 4) severs the sole live path (<strong>UPS-B &rarr; STS-4 &rarr; Rack 4C</strong>), causing hard power loss to <strong>GPU-Cluster-East (38.4 kW)</strong>.</div>
+          </div>
+          <div class="conflict-row warn">
+            <div class="c-code">POLICY-DC4</div>
+            <div class="c-text"><strong>Tier-III Concurrent Maintainability Rule:</strong> Approval requires either rescheduling past 18:30 UTC once PDU-3A restores N+1 redundancy, or a recorded <strong>Dual-Sign Emergency Override</strong> with duty manager authorization.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Reschedule or Dual-Sign Override -->
+    <aside class="card" aria-label="Resolve approval block">
+      <div class="card-head">
+        <h2 class="card-title">Resolution Actions</h2>
+        <span class="mono-meta" id="actionStateLabel">BLOCKED</span>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Resolution method">
+        <button type="button" class="mode-tab" role="tab" id="tabResched" aria-selected="true">Safe Reschedule</button>
+        <button type="button" class="mode-tab danger-tab" role="tab" id="tabOverride" aria-selected="false">Dual-Sign Override</button>
+      </div>
+
+      <!-- Path 1: Safe Reschedule -->
+      <div class="tab-panel" id="panelResched" role="tabpanel" aria-labelledby="tabResched">
+        <p style="margin: 0 0 12px; font-size: 13px; color: var(--ink-2);">Select a conflict-free slot after <strong>LOTO-918 expires at 18:30 UTC</strong> and PDU-3A re-energization restores N+1 dual-feed redundancy to Rack 4C:</p>
+
+        <div class="slot-list" id="slotList">
+          <label class="slot-opt active">
+            <input type="radio" name="slot" value="19:00–20:30 UTC" checked>
+            <div>
+              <div class="slot-time">19:00–20:30 UTC <span class="slot-badge">RECOMMENDED</span></div>
+              <div class="slot-note">30-min verification buffer after LOTO-918 clearance (18:30 UTC). Feed A &amp; STS-4 auto-transfer verified.</div>
+            </div>
+          </label>
+
+          <label class="slot-opt">
+            <input type="radio" name="slot" value="21:00–22:30 UTC">
+            <div>
+              <div class="slot-time">21:00–22:30 UTC <span class="slot-badge">N+1 SAFE</span></div>
+              <div class="slot-note">Post-shift handover window; zero Row 4 LOTO locks scheduled.</div>
+            </div>
+          </label>
+
+          <label class="slot-opt">
+            <input type="radio" name="slot" value="02:00–03:30 UTC (+1d)">
+            <div>
+              <div class="slot-time">02:00–03:30 UTC (+1d) <span class="slot-badge">LOW LOAD</span></div>
+              <div class="slot-note">Off-peak maintenance window; Rack 4C projected load &lt; 22 kW.</div>
+            </div>
+          </label>
+        </div>
+
+        <button type="button" class="action-btn safe" id="approveReschedBtn">Reschedule &amp; Approve RFC-4821</button>
+      </div>
+
+      <!-- Path 2: Explicit Dual-Sign Override -->
+      <div class="tab-panel" id="panelOverride" role="tabpanel" aria-labelledby="tabOverride" hidden>
+        <p style="margin: 0 0 12px; font-size: 13px; color: var(--ink-2);">Bypass the N+0 block only for active electrical hazard or pre-drained rack. Requires explicit fault-path acknowledgment, written reason, and dual badge sign-off.</p>
+
+        <div class="field">
+          <label for="overrideReason">Technical Justification (min 20 characters)</label>
+          <textarea id="overrideReason" placeholder="e.g., Thermal imaging shows 94°C hot-spot on UPS-B breaker lug; GPU-Cluster-East drained and checkpointed prior to isolation."></textarea>
+        </div>
+
+        <div class="two-col-inputs">
+          <div class="field">
+            <label for="signer1">Primary Engineer ID</label>
+            <input type="text" id="signer1" placeholder="e.g., ENG-4412 (R. Nair)">
+          </div>
+          <div class="field">
+            <label for="signer2">Duty Manager Co-Sign ID</label>
+            <input type="text" id="signer2" placeholder="e.g., MGR-1089 (D. Chen)">
+          </div>
+        </div>
+
+        <label class="ack-box">
+          <input type="checkbox" id="overrideAck">
+          <span>I acknowledge fault path <strong>UPS-B &rarr; STS-4 &rarr; Rack 4C (38.4 kW)</strong> has zero backup feed while <strong>LOTO-918</strong> remains active on <strong>PDU-3A</strong>.</span>
+        </label>
+
+        <button type="button" class="action-btn danger" id="submitOverrideBtn" disabled>Execute Dual-Sign Override</button>
+      </div>
+
+      <div style="padding: 0 16px 16px;">
+        <div class="audit-log" id="auditLog" role="status" aria-live="polite"></div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function () {
+  let simulatedOpen = false;
+  let resolvedMode = null; // null | 'rescheduled' | 'override'
+  let selectedSlot = '19:00–20:30 UTC';
+  let activeNode = 'STS-4';
+
+  const nodeDescriptions = {
+    'UPS-A': '<strong>UPS-A (Feed A Source):</strong> Online (480V 3-phase), feeding bus up to PDU-3A breaker. Isolated downstream by LOTO-918.',
+    'PDU-3A': '<strong>PDU-3A (LOCKED · LOTO-918):</strong> Physically locked open until 18:30 UTC by M. Kowalski (HV Ops). Output = 0.0 kW. Prevents STS-4 failover.',
+    'UPS-B': '<strong>UPS-B Feeder Breaker (Row 4 · RFC-4821 Target):</strong> Currently CLOSED and carrying 100% of Row 4C load (38.4 kW). Opening now severs sole active feed.',
+    'STS-4': '<strong>STS-4 (Static Transfer Switch):</strong> Active Source = Feed B (UPS-B). Alternate Source = Feed A (DEAD due to LOTO-918). Failover capability = UNAVAILABLE.',
+    'Rack 4C': '<strong>Rack 4C (GPU-Cluster-East · 38.4 kW):</strong> 8× H100 training nodes running live jobs. Operating at N+0 single-feed; ungraceful power loss if UPS-B opens.'
+  };
+
+  function renderTopology() {
+    const svg = document.getElementById('topoSvg');
+    const isResched = resolvedMode === 'rescheduled';
+    const isDrop = simulatedOpen && !isResched;
+
+    const feedAColor = isResched ? '#15803d' : '#9ca3af';
+    const feedADash = isResched ? '' : 'stroke-dasharray="6 4"';
+    const feedBColor = isDrop ? '#b91c1c' : (isResched ? '#b45309' : '#b91c1c');
+    const feedBDash = isDrop ? 'stroke-dasharray="4 4"' : '';
+    const loadColor = isDrop ? '#b91c1c' : (isResched ? '#15803d' : '#b45309');
+
+    svg.innerHTML = `
+      <!-- Feed A label -->
+      <text x="20" y="24" fill="${isResched ? '#15803d' : '#b91c1c'}" font-family="ui-monospace,monospace" font-size="11" font-weight="700">FEED A ${isResched ? '(RESTORED AFTER 18:30 UTC)' : '(DE-ENERGIZED · LOTO-918)'}</text>
+      <!-- Feed B label -->
+      <text x="20" y="166" fill="${isDrop ? '#b91c1c' : '#b91c1c'}" font-family="ui-monospace,monospace" font-size="11" font-weight="700">FEED B (FAULT PATH: UPS-B → STS-4 → RACK 4C)</text>
+
+      <!-- Connections Feed A -->
+      <line x1="145" y1="68" x2="210" y2="68" stroke="#15803d" stroke-width="3"/>
+      <path d="M 365 68 L 415 68 L 415 112 L 442 112" fill="none" stroke="${feedAColor}" stroke-width="3" ${feedADash}/>
+
+      <!-- Connections Feed B -->
+      <path d="M 190 212 L 415 212 L 415 152 L 442 152" fill="none" stroke="${feedBColor}" stroke-width="3.5" ${feedBDash}/>
+
+      <!-- STS-4 to Rack 4C -->
+      <line x1="546" y1="132" x2="584" y2="132" stroke="${loadColor}" stroke-width="4" ${isDrop ? 'stroke-dasharray="5 4"' : ''}/>
+
+      <!-- UPS-A -->
+      <g class="topo-node" data-node="UPS-A" style="cursor:pointer;">
+        <rect x="20" y="40" width="125" height="56" rx="6" fill="#ffffff" stroke="${activeNode === 'UPS-A' ? '#111827' : '#94a3b8'}" stroke-width="${activeNode === 'UPS-A' ? 2.4 : 1.5}"/>
+        <text x="82" y="63" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#111827">UPS-A</text>
+        <text x="82" y="81" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#15803d">ONLINE 480V</text>
+      </g>
+
+      <!-- PDU-3A (LOTO-918) -->
+      <g class="topo-node" data-node="PDU-3A" style="cursor:pointer;">
+        <rect x="210" y="36" width="155" height="64" rx="6" fill="${isResched ? '#f0fdf4' : '#fef2f2'}" stroke="${isResched ? '#15803d' : '#b91c1c'}" stroke-width="${activeNode === 'PDU-3A' ? 2.8 : 2}"/>
+        <text x="287" y="59" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="${isResched ? '#15803d' : '#b91c1c'}">PDU-3A</text>
+        <text x="287" y="76" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700" fill="${isResched ? '#15803d' : '#991b1b'}">${isResched ? 'CLEARED · 38.4 kW' : 'LOCKED · LOTO-918'}</text>
+        <text x="287" y="91" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#6b7280">${isResched ? 'Feed A carrying load' : 'Expires 18:30 UTC'}</text>
+      </g>
+
+      <!-- UPS-B Breaker (RFC-4821) -->
+      <g class="topo-node" data-node="UPS-B" style="cursor:pointer;">
+        <rect x="20" y="180" width="170" height="66" rx="6" fill="${isDrop ? '#fee2e2' : '#fffbeb'}" stroke="${isDrop ? '#b91c1c' : '#b45309'}" stroke-width="${activeNode === 'UPS-B' ? 2.8 : 2}"/>
+        <text x="105" y="203" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#111827">UPS-B (Row 4)</text>
+        <text x="105" y="220" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" font-weight="700" fill="${isDrop ? '#b91c1c' : '#b45309'}">${isDrop ? 'BREAKER OPEN (0 kW)' : 'RFC-4821 TARGET'}</text>
+        <text x="105" y="236" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#4b5563">${isResched ? 'Safe to isolate' : (isDrop ? 'SOLE FEED SEVERED' : 'Carrying 38.4 kW')}</text>
+      </g>
+
+      <!-- STS-4 -->
+      <g class="topo-node" data-node="STS-4" style="cursor:pointer;">
+        <rect x="442" y="96" width="104" height="72" rx="6" fill="#ffffff" stroke="${isDrop ? '#b91c1c' : (isResched ? '#15803d' : '#b45309')}" stroke-width="${activeNode === 'STS-4' ? 2.8 : 2}"/>
+        <text x="494" y="121" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#111827">STS-4</text>
+        <text x="494" y="139" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" font-weight="700" fill="${isDrop ? '#b91c1c' : (isResched ? '#15803d' : '#b45309')}">${isDrop ? 'NO SOURCE' : (isResched ? 'ON FEED A' : 'SINGLE FEED B')}</text>
+        <text x="494" y="155" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#6b7280">Transfer Sw.</text>
+      </g>
+
+      <!-- Rack 4C -->
+      <g class="topo-node" data-node="Rack 4C" style="cursor:pointer;">
+        <rect x="584" y="88" width="120" height="88" rx="6" fill="${isDrop ? '#b91c1c' : (isResched ? '#f0fdf4' : '#fef2f2')}" stroke="${isDrop ? '#7f1d1d' : (isResched ? '#15803d' : '#b91c1c')}" stroke-width="${activeNode === 'Rack 4C' ? 2.8 : 2}"/>
+        <text x="644" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="${isDrop ? '#ffffff' : '#111827'}">Rack 4C</text>
+        <text x="644" y="129" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="${isDrop ? '#fecaca' : '#4b5563'}">GPU-Cluster-East</text>
+        <text x="644" y="149" text-anchor="middle" font-family="ui-monospace,monospace" font-size="12" font-weight="700" fill="${isDrop ? '#ffffff' : (isResched ? '#15803d' : '#b91c1c')}">${isDrop ? 'DROP · 0.0 kW' : '38.4 kW'}</text>
+        <text x="644" y="165" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="${isDrop ? '#fef2f2' : '#6b7280'}">${isDrop ? 'UNGRACEFUL OUTAGE' : (isResched ? 'Protected (Feed A)' : 'N+0 Exposed')}</text>
+      </g>
+    `;
+
+    svg.querySelectorAll('.topo-node').forEach((g) => {
+      g.addEventListener('click', () => {
+        activeNode = g.getAttribute('data-node');
+        document.getElementById('nodeDetail').innerHTML = nodeDescriptions[activeNode];
+        renderTopology();
+      });
+    });
+  }
+
+  // Simulate breaker toggle
+  document.getElementById('simBtn').addEventListener('click', (e) => {
+    simulatedOpen = !simulatedOpen;
+    e.target.setAttribute('aria-pressed', simulatedOpen ? 'true' : 'false');
+    e.target.textContent = simulatedOpen ? 'Reset Simulation (Breaker Closed)' : 'Simulate Opening UPS-B Breaker';
+    if (simulatedOpen && resolvedMode !== 'rescheduled') {
+      document.getElementById('nodeDetail').innerHTML =
+        '<strong style="color:var(--danger)">SIMULATED OUTAGE:</strong> Opening UPS-B breaks <strong>UPS-B &rarr; STS-4 &rarr; Rack 4C</strong>. With PDU-3A locked under LOTO-918, STS-4 cannot transfer — <strong>Rack 4C (GPU-Cluster-East, 38.4 kW) drops to 0.0 kW immediately.</strong>';
+    } else {
+      document.getElementById('nodeDetail').innerHTML = nodeDescriptions[activeNode];
+    }
+    renderTopology();
+  });
+
+  // Tab switch
+  function switchTab(mode) {
+    const isResched = mode === 'resched';
+    document.getElementById('tabResched').setAttribute('aria-selected', isResched ? 'true' : 'false');
+    document.getElementById('tabOverride').setAttribute('aria-selected', isResched ? 'false' : 'true');
+    document.getElementById('panelResched').hidden = !isResched;
+    document.getElementById('panelOverride').hidden = isResched;
+  }
+
+  document.getElementById('tabResched').addEventListener('click', () => switchTab('resched'));
+  document.getElementById('tabOverride').addEventListener('click', () => switchTab('override'));
+
+  // Slot radio selection
+  document.querySelectorAll('input[name="slot"]').forEach((radio) => {
+    radio.addEventListener('change', (e) => {
+      selectedSlot = e.target.value;
+      document.querySelectorAll('.slot-opt').forEach((lbl) => {
+        lbl.classList.toggle('active', lbl.querySelector('input').checked);
+      });
+    });
+  });
+
+  // Approve Rescheduled Slot
+  document.getElementById('approveReschedBtn').addEventListener('click', () => {
+    resolvedMode = 'rescheduled';
+    simulatedOpen = false;
+    document.getElementById('simBtn').setAttribute('aria-pressed', 'false');
+    document.getElementById('simBtn').textContent = 'Simulate Opening UPS-B Breaker';
+
+    const banner = document.getElementById('statusBanner');
+    banner.className = 'block-banner resolved';
+    document.getElementById('bannerTag').textContent = 'APPROVED (RESCHEDULED) · N+1 REDUNDANCY VERIFIED';
+    document.getElementById('bannerDesc').innerHTML = `RFC-4821 moved to <strong>${selectedSlot}</strong> after <strong>LOTO-918</strong> clears on PDU-3A (18:30 UTC). Rack 4C (38.4 kW) remains energized via Feed A during UPS-B isolation.`;
+    document.getElementById('faultChip').textContent = `SAFE SLOT: ${selectedSlot}`;
+    document.getElementById('redundancyStat').textContent = 'N+1 (Post-18:30)';
+    document.getElementById('redundancyStat').className = 'meta-val safe';
+    document.getElementById('windowStat').textContent = selectedSlot;
+    document.getElementById('actionStateLabel').textContent = 'RESCHEDULED';
+
+    const log = document.getElementById('auditLog');
+    log.classList.add('visible');
+    log.textContent = `[AUDIT ${new Date().toISOString()}]\nRFC-4821 RESCHEDULED & APPROVED\nConflict Avoided: LOTO-918 on PDU-3A (exp 18:30 UTC)\nNew Window: ${selectedSlot}\nFault Path Mitigated: UPS-B -> STS-4 -> Rack 4C (38.4 kW)`;
+
+    renderTopology();
+  });
+
+  // Override validation
+  function validateOverride() {
+    const reason = document.getElementById('overrideReason').value.trim();
+    const s1 = document.getElementById('signer1').value.trim();
+    const s2 = document.getElementById('signer2').value.trim();
+    const ack = document.getElementById('overrideAck').checked;
+    document.getElementById('submitOverrideBtn').disabled = !(reason.length >= 20 && s1.length >= 3 && s2.length >= 3 && ack);
+  }
+
+  ['overrideReason', 'signer1', 'signer2', 'overrideAck'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', validateOverride);
+    document.getElementById(id).addEventListener('change', validateOverride);
+  });
+
+  document.getElementById('submitOverrideBtn').addEventListener('click', () => {
+    const reason = document.getElementById('overrideReason').value.trim();
+    const s1 = document.getElementById('signer1').value.trim();
+    const s2 = document.getElementById('signer2').value.trim();
+
+    resolvedMode = 'override';
+    const banner = document.getElementById('statusBanner');
+    banner.className = 'block-banner override-active';
+    document.getElementById('bannerTag').textContent = 'DUAL-SIGN OVERRIDE RECORDED · HIGH-RISK EXECUTION';
+    document.getElementById('bannerDesc').innerHTML = `Emergency override signed by <strong>${s1}</strong> &amp; <strong>${s2}</strong>. Fault path <strong>UPS-B &rarr; STS-4 &rarr; Rack 4C (38.4 kW)</strong> acknowledged under active LOTO-918.`;
+    document.getElementById('actionStateLabel').textContent = 'OVERRIDE SIGNED';
+
+    const log = document.getElementById('auditLog');
+    log.classList.add('visible');
+    log.textContent = `[AUDIT ${new Date().toISOString()}]\nRFC-4821 DUAL-SIGN OVERRIDE EXECUTED\nSigners: ${s1} + ${s2}\nAcknowledged Fault Path: UPS-B -> STS-4 -> Rack 4C (38.4 kW)\nActive Conflict: LOTO-918 on PDU-3A (exp 18:30 UTC)\nJustification: ${reason}`;
+
+    renderTopology();
+  });
+
+  renderTopology();
+})();
+</script>
+</body>
+</html>

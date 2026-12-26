@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dora-daemon v0.4.1 — Overnight Fault-Injection Triage Workbench</title>
+  <style>
+    :root {
+      --bg-canvas: #101216;
+      --bg-panel: #171A20;
+      --bg-elevated: #1E222A;
+      --bg-code: #0B0D10;
+
+      --border-subtle: #282E39;
+      --border-strong: #3A4252;
+
+      --ink-primary: #F2F4F8;
+      --ink-secondary: #A3ACBA;
+      --ink-muted: #828C9E;
+
+      --sev-high-fg: #FF7B80;
+      --sev-high-bg: rgba(255, 99, 105, 0.15);
+      --sev-high-border: rgba(255, 123, 128, 0.42);
+
+      --sev-soak-fg: #F7C852;
+      --sev-soak-bg: rgba(247, 200, 82, 0.14);
+      --sev-soak-border: rgba(247, 200, 82, 0.4);
+
+      --sev-low-fg: #7CC4FA;
+      --sev-low-bg: rgba(124, 196, 250, 0.14);
+      --sev-low-border: rgba(124, 196, 250, 0.38);
+
+      --ok-fg: #56D364;
+      --ok-bg: rgba(86, 211, 100, 0.14);
+      --ok-border: rgba(86, 211, 100, 0.4);
+
+      --accent-primary: #E11D48;
+      --accent-primary-hover: #BE123C;
+      --focus-ring: #60A5FA;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .workbench {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 22px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 13px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .eyebrow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .target-tag {
+      background: var(--bg-elevated);
+      color: var(--ink-primary);
+      border: 1px solid var(--border-strong);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink-primary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .export-btn {
+      appearance: none;
+      border: 1px solid #F43F5E;
+      background: var(--accent-primary);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.14s ease;
+    }
+
+    .export-btn:hover:not(:disabled) {
+      background: var(--accent-primary-hover);
+    }
+
+    .export-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Filter & Summary Strip */
+    .filter-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-btn {
+      appearance: none;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .filter-btn:hover {
+      background: var(--bg-elevated);
+      color: var(--ink-primary);
+    }
+
+    .filter-btn.active {
+      background: var(--bg-elevated);
+      border-color: var(--focus-ring);
+      color: var(--ink-primary);
+    }
+
+    .staging-readout {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    /* Main Split Workbench */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.12fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-primary);
+    }
+
+    /* Findings List */
+    .finding-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .finding-card {
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .finding-card:last-child {
+      border-bottom: none;
+    }
+
+    .finding-card:hover {
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .finding-card.selected {
+      background: #1D222B;
+      box-shadow: inset 3px 0 0 var(--focus-ring);
+    }
+
+    .f-row-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .f-id-title {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .f-id {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--focus-ring);
+      background: rgba(96, 165, 250, 0.12);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .f-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .sev-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .sev-high {
+      background: var(--sev-high-bg);
+      color: var(--sev-high-fg);
+      border: 1px solid var(--sev-high-border);
+    }
+
+    .sev-soak {
+      background: var(--sev-soak-bg);
+      color: var(--sev-soak-fg);
+      border: 1px solid var(--sev-soak-border);
+    }
+
+    .sev-low {
+      background: var(--sev-low-bg);
+      color: var(--sev-low-fg);
+      border: 1px solid var(--sev-low-border);
+    }
+
+    .f-row-mid {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .trial-cluster {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+    }
+
+    .pips {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .pip {
+      width: 9px;
+      height: 9px;
+      border-radius: 1.5px;
+      background: #2C3340;
+      border: 1px solid #3D4657;
+    }
+
+    .pip.hit-high {
+      background: var(--sev-high-fg);
+      border-color: var(--sev-high-fg);
+    }
+
+    .pip.hit-soak {
+      background: var(--sev-soak-fg);
+      border-color: var(--sev-soak-fg);
+    }
+
+    .pip.hit-low {
+      background: var(--sev-low-fg);
+      border-color: var(--sev-low-fg);
+    }
+
+    .dossier-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .dossier-check-label input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent-primary);
+      cursor: pointer;
+    }
+
+    /* Right Pane: Mode Tabs (Repro Inspector vs Confirmed Dossier) */
+    .tab-bar {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-panel);
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .inspector-body {
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .insp-head {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 11px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .insp-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .insp-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .meta-card {
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 8px 10px;
+    }
+
+    .meta-lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+      margin-bottom: 2px;
+    }
+
+    .meta-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .section-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-secondary);
+    }
+
+    .small-btn {
+      appearance: none;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--ink-primary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .small-btn:hover {
+      border-color: var(--focus-ring);
+    }
+
+    .code-box {
+      margin: 0;
+      background: var(--bg-code);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 11px 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #E6EDF3;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .trace-box {
+      margin: 0;
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .triage-rationale {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--ink-primary);
+    }
+
+    /* Exported Dossier View */
+    .dossier-view {
+      display: none;
+      padding: 15px;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dossier-view.visible {
+      display: flex;
+    }
+
+    .dossier-banner {
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-fg);
+      border-radius: 5px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dossier-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .dossier-pre {
+      margin: 0;
+      background: var(--bg-code);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ink-primary);
+      max-height: 450px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1024px) {
+      .split-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .workbench {
+        padding: 10px 10px 22px;
+      }
+      .insp-meta-grid {
+        grid-template-columns: 1fr;
+      }
+      .topbar-actions, .export-btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="workbench">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="title-group">
+        <div class="eyebrow-row">
+          <span class="target-tag">dora-daemon v0.4.1</span>
+          <span>overnight fault-injection soak &middot; batch #2026-12-26T04:10Z</span>
+        </div>
+        <h1>Fault-Injection Triage &amp; Blocker Dossier</h1>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="export-btn" id="btn-export-dossier">
+          <span id="export-btn-label">Export High-Severity Dossier (2 Confirmed)</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Filter & Staging Strip -->
+    <div class="filter-strip">
+      <div class="filter-pills" role="group" aria-label="Filter fault findings">
+        <button type="button" class="filter-btn active" data-filter="all">All Findings (4)</button>
+        <button type="button" class="filter-btn" data-filter="high">Confirmed High-Sev (2)</button>
+        <button type="button" class="filter-btn" data-filter="soak">Needs Soak / Flake (1)</button>
+        <button type="button" class="filter-btn" data-filter="low">Low Severity (1)</button>
+      </div>
+
+      <div class="staging-readout" id="staging-readout">
+        Staged for High-Sev Dossier: <strong>F-01, F-04</strong> (excluded: F-02 flake, F-03 low-sev)
+      </div>
+    </div>
+
+    <main class="split-grid">
+      <!-- Left Column: 4 Overnight Fault-Injection Findings -->
+      <section class="panel" aria-label="Fault-Injection Findings">
+        <div class="panel-header">
+          <span class="panel-title">Overnight Findings (4)</span>
+          <span class="mono" style="font-size:11.5px;color:var(--ink-secondary);">5-trial harness matrix</span>
+        </div>
+
+        <div class="finding-list" id="finding-list"></div>
+      </section>
+
+      <!-- Right Column: Exact Repro Inspector & Exported High-Sev Dossier -->
+      <section class="panel" aria-label="Repro Command Inspector and Dossier Output">
+        <div class="panel-header">
+          <div class="tab-bar" role="tablist">
+            <button type="button" class="tab-btn active" id="tab-inspector" role="tab" aria-selected="true">
+              Exact Repro Inspector
+            </button>
+            <button type="button" class="tab-btn" id="tab-dossier" role="tab" aria-selected="false">
+              Confirmed High-Sev Dossier (<span id="tab-dossier-count">2</span>)
+            </button>
+          </div>
+          <span class="mono" id="active-finding-pill" style="font-size:12px;color:var(--focus-ring);font-weight:700;">F-01</span>
+        </div>
+
+        <!-- View 1: Exact Repro Command & Trace Inspector -->
+        <div class="inspector-body" id="view-inspector">
+          <div class="insp-head">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+              <span class="insp-title" id="insp-title">F-01: SHM ring deadlock on SIGKILL</span>
+              <span class="sev-badge sev-high" id="insp-badge">CONFIRMED HIGH-SEV</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--ink-secondary);" id="insp-subtitle"></div>
+          </div>
+
+          <div class="insp-meta-grid">
+            <div class="meta-card">
+              <div class="meta-lbl">Repro Rate</div>
+              <div class="meta-val" id="insp-rate">5/5 deterministic</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-lbl">Failure Signature</div>
+              <div class="meta-val" id="insp-sig">exit 137</div>
+            </div>
+            <div class="meta-card">
+              <div class="meta-lbl">Dossier Status</div>
+              <div class="meta-val" id="insp-dossier-state">Included</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-kicker" style="margin-bottom:6px;">
+              <span>Exact Repro Command (dora-daemon v0.4.1)</span>
+              <button type="button" class="small-btn" id="btn-copy-repro">Copy Repro Command</button>
+            </div>
+            <pre class="code-box" id="insp-cmd"></pre>
+          </div>
+
+          <div>
+            <div class="section-kicker" style="margin-bottom:6px;">
+              <span>Captured Harness Trace &amp; Exit Diagnostics</span>
+            </div>
+            <pre class="trace-box" id="insp-trace"></pre>
+          </div>
+
+          <div class="triage-rationale" id="insp-rationale"></div>
+        </div>
+
+        <!-- View 2: Exported High-Severity Dossier -->
+        <div class="dossier-view" id="view-dossier">
+          <div class="dossier-banner">
+            <span id="dossier-banner-text">Confirmed High-Severity Release Blocker Dossier generated for dora-daemon v0.4.1.</span>
+            <div class="dossier-actions">
+              <button type="button" class="small-btn" id="btn-copy-dossier">Copy Markdown</button>
+              <button type="button" class="small-btn" id="btn-download-dossier">Download .md</button>
+            </div>
+          </div>
+
+          <pre class="dossier-pre" id="dossier-markdown-output"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const findings = [
+        {
+          id: 'F-01',
+          title: 'SHM ring deadlock on SIGKILL',
+          reproShort: '5/5 deterministic repro',
+          hits: 5,
+          total: 5,
+          signature: 'exit 137',
+          category: 'high',
+          badgeText: 'HIGH · BLOCKER',
+          badgeClass: 'sev-high',
+          pipClass: 'hit-high',
+          includeInDossier: true,
+          subtitle: 'POSIX /dev/shm ring write-lock orphaned when downstream worker killed with SIGKILL (exit 137).',
+          reproCmd: 'RUST_BACKTRACE=1 dora-fault-inject \\\n  --target ./target/release/dora-daemon --version v0.4.1 \\\n  --scenario shm-ring-sigkill --ring-size-mib 64 \\\n  --kill-delay-ms 120 --trials 5 --seed 0x41F0',
+          trace: '[trial 1..5/5 FAIL] child pid=18422 killed by SIGKILL -> exit 137 (128+9)\n[shm] /dev/shm/dora_ring_0x41f0 futex_word=0x80000002 (write lock held by dead pid)\n[hang] dora-daemon reader_loop blocked >15000ms in futex_wait (missing FUTEX_OWNER_DIED recovery)',
+          rationale: 'Triage Verdict: CONFIRMED HIGH-SEVERITY. 5/5 deterministic repro (exit 137) wedges the daemon dataplane permanently whenever an operator or OOM-killer sends SIGKILL to a node.'
+        },
+        {
+          id: 'F-02',
+          title: 'zenoh reconnect latency spike +180ms',
+          reproShort: '1/5 flake, needs soak',
+          hits: 1,
+          total: 5,
+          signature: '+180ms · needs soak',
+          category: 'soak',
+          badgeText: 'FLAKE · NEEDS SOAK',
+          badgeClass: 'sev-soak',
+          pipClass: 'hit-soak',
+          includeInDossier: false,
+          subtitle: 'Single-trial +180ms reconvergence spike during simulated UDP scouting packet drop.',
+          reproCmd: 'dora-fault-inject \\\n  --target ./target/release/dora-daemon --version v0.4.1 \\\n  --scenario zenoh-reconnect-flap --netem-loss-pct 18 \\\n  --trials 50 --p99-budget-ms 50 --seed 0x8B12',
+          trace: '[trial 3/5 WARN] zenoh session reconnect took 202.4ms (baseline 22.1ms -> +180ms spike)\n[trial 1,2,4,5/5 PASS] reconnect p99=24.8ms within 50ms budget\n[action] 1/5 flake insufficient for blocker gate; queued 50-trial extended soak (--trials 50)',
+          rationale: 'Triage Verdict: QUARANTINE / NEEDS SOAK. Only 1/5 flake observed (+180ms tail spike, zero data loss). Held out of confirmed high-severity dossier pending 50-trial soak.'
+        },
+        {
+          id: 'F-03',
+          title: 'YAML parser panic on empty input',
+          reproShort: '5/5 repro, low severity',
+          hits: 5,
+          total: 5,
+          signature: 'low severity · panic',
+          category: 'low',
+          badgeText: 'LOW SEVERITY',
+          badgeClass: 'sev-low',
+          pipClass: 'hit-low',
+          includeInDossier: false,
+          subtitle: 'Startup CLI validator panics on 0-byte stdin descriptor prior to spawning daemon runtime.',
+          reproCmd: 'printf "" | ./target/release/dora-daemon --version v0.4.1 validate --dataflow /dev/stdin',
+          trace: '[trial 1..5/5 FAIL] exit 101\nthread \'main\' panicked at crates/daemon/src/config.rs:84:29:\ncalled `Result::unwrap()` on an `Err` value: EmptyDescriptorEOF',
+          rationale: 'Triage Verdict: CONFIRMED LOW SEVERITY. Although 5/5 reproducible, failure occurs exclusively at CLI pre-flight parse on empty input with zero impact on running daemon stability.'
+        },
+        {
+          id: 'F-04',
+          title: 'zombie child process on coordinator drop',
+          reproShort: '4/5 repro, PID leak',
+          hits: 4,
+          total: 5,
+          signature: 'PID leak (<defunct>)',
+          category: 'high',
+          badgeText: 'HIGH · PID LEAK',
+          badgeClass: 'sev-high',
+          pipClass: 'hit-high',
+          includeInDossier: true,
+          subtitle: 'Abrupt coordinator TCP disconnect aborts teardown reaper loop, leaking <defunct> worker PIDs.',
+          reproCmd: 'RUST_LOG=dora_daemon=debug dora-fault-inject \\\n  --target ./target/release/dora-daemon --version v0.4.1 \\\n  --scenario coordinator-drop-teardown --workers 8 \\\n  --trials 5 --assert-zero-zombies --seed 0xC904',
+          trace: '[trial 1,2,4,5/5 FAIL] coordinator socket RST mid-teardown -> ControlStreamClosed early return\n[proc] 8 zombie child processes (<defunct>, ppid=dora-daemon) leaked per drop cycle\n[impact] exhausts cgroup pids.max after ~60 reconnect cycles',
+          rationale: 'Triage Verdict: CONFIRMED HIGH-SEVERITY. 4/5 repro leaking zombie child PIDs on coordinator drop threatens cgroup PID exhaustion in long-running fleet deployments.'
+        }
+      ];
+
+      let activeFilter = 'all';
+      let selectedId = 'F-01';
+      let rightTab = 'inspector'; // 'inspector' | 'dossier'
+
+      const listEl = document.getElementById('finding-list');
+      const stagingReadout = document.getElementById('staging-readout');
+      const exportBtn = document.getElementById('btn-export-dossier');
+      const exportBtnLabel = document.getElementById('export-btn-label');
+      const tabInspector = document.getElementById('tab-inspector');
+      const tabDossier = document.getElementById('tab-dossier');
+      const tabDossierCount = document.getElementById('tab-dossier-count');
+      const viewInspector = document.getElementById('view-inspector');
+      const viewDossier = document.getElementById('view-dossier');
+      const dossierPre = document.getElementById('dossier-markdown-output');
+
+      function copySafe(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      function buildDossierMarkdown() {
+        const included = findings.filter((f) => f.includeInDossier);
+        const excluded = findings.filter((f) => !f.includeInDossier);
+
+        const lines = [
+          '# HIGH-SEVERITY FAULT-INJECTION DOSSIER — dora-daemon v0.4.1',
+          'Run Batch: soak-2026-12-26T04:10Z',
+          `Confirmed Blockers Exported: ${included.length} (${included.map((f) => f.id).join(', ') || 'None'})`,
+          'Release Gate Recommendation: HOLD v0.4.1 RELEASE',
+          ''
+        ];
+
+        included.forEach((f) => {
+          lines.push(`## ${f.id} — ${f.title}`);
+          lines.push(`- Reproducibility: ${f.reproShort}`);
+          lines.push(`- Failure Signature: ${f.signature}`);
+          lines.push(`- Assessment: ${f.rationale}`);
+          lines.push('- Exact Repro Command:');
+          lines.push('```bash');
+          lines.push(f.reproCmd);
+          lines.push('```');
+          lines.push('- Captured Trace:');
+          lines.push('```text');
+          lines.push(f.trace);
+          lines.push('```');
+          lines.push('');
+        });
+
+        if (excluded.length > 0) {
+          lines.push('## Excluded / Non-Blocker Findings');
+          excluded.forEach((f) => {
+            lines.push(`- ${f.id} (${f.title}): ${f.reproShort} [${f.badgeText}]`);
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function renderFindingsList() {
+        listEl.innerHTML = '';
+        const visible = findings.filter((f) => activeFilter === 'all' || f.category === activeFilter);
+
+        visible.forEach((f) => {
+          const card = document.createElement('article');
+          card.className = 'finding-card' + (f.id === selectedId ? ' selected' : '');
+          card.setAttribute('tabindex', '0');
+
+          let pipsHtml = '';
+          for (let i = 0; i < f.total; i++) {
+            pipsHtml += `<span class="pip ${i < f.hits ? f.pipClass : ''}"></span>`;
+          }
+
+          card.innerHTML = `
+            <div class="f-row-top">
+              <div class="f-id-title">
+                <span class="f-id">${f.id}</span>
+                <span class="f-title">${f.title}</span>
+              </div>
+              <span class="sev-badge ${f.badgeClass}">${f.badgeText}</span>
+            </div>
+
+            <div class="f-row-mid">
+              <div class="trial-cluster">
+                <span class="pips" aria-hidden="true">${pipsHtml}</span>
+                <span>${f.reproShort} &middot; <strong style="color:var(--ink-primary);">${f.signature}</strong></span>
+              </div>
+
+              <label class="dossier-check-label">
+                <input type="checkbox" data-dossier-id="${f.id}" ${f.includeInDossier ? 'checked' : ''} />
+                <span>In High-Sev Dossier</span>
+              </label>
+            </div>
+          `;
+
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('label') || e.target.tagName === 'INPUT') return;
+            selectedId = f.id;
+            rightTab = 'inspector';
+            renderAll();
+          });
+
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              if (e.target.tagName === 'INPUT') return;
+              e.preventDefault();
+              selectedId = f.id;
+              rightTab = 'inspector';
+              renderAll();
+            }
+          });
+
+          const chk = card.querySelector('input[type="checkbox"]');
+          chk.addEventListener('change', (e) => {
+            f.includeInDossier = e.target.checked;
+            renderAll();
+          });
+
+          listEl.appendChild(card);
+        });
+      }
+
+      function renderInspector() {
+        const current = findings.find((f) => f.id === selectedId) || findings[0];
+        document.getElementById('active-finding-pill').textContent =
+          rightTab === 'inspector' ? current.id : 'DOSSIER';
+
+        document.getElementById('insp-title').textContent = `${current.id}: ${current.title}`;
+        const badge = document.getElementById('insp-badge');
+        badge.className = `sev-badge ${current.badgeClass}`;
+        badge.textContent = current.badgeText;
+
+        document.getElementById('insp-subtitle').textContent = current.subtitle;
+        document.getElementById('insp-rate').textContent = current.reproShort;
+        document.getElementById('insp-sig').textContent = current.signature;
+        const stEl = document.getElementById('insp-dossier-state');
+        stEl.textContent = current.includeInDossier ? 'Staged in Dossier' : 'Excluded';
+        stEl.style.color = current.includeInDossier ? 'var(--sev-high-fg)' : 'var(--ink-secondary)';
+
+        document.getElementById('insp-cmd').textContent = current.reproCmd;
+        document.getElementById('insp-trace').textContent = current.trace;
+        document.getElementById('insp-rationale').textContent = current.rationale;
+      }
+
+      function renderTabsAndDossier() {
+        const staged = findings.filter((f) => f.includeInDossier);
+        const ids = staged.map((f) => f.id).join(', ') || 'None';
+        const excluded = findings.filter((f) => !f.includeInDossier).map((f) => f.id).join(', ') || 'None';
+
+        stagingReadout.innerHTML = `Staged for High-Sev Dossier: <strong>${ids}</strong> (excluded: ${excluded})`;
+        exportBtnLabel.textContent = `Export High-Severity Dossier (${staged.length} Confirmed)`;
+        exportBtn.disabled = staged.length === 0;
+        tabDossierCount.textContent = String(staged.length);
+
+        tabInspector.classList.toggle('active', rightTab === 'inspector');
+        tabInspector.setAttribute('aria-selected', rightTab === 'inspector' ? 'true' : 'false');
+        tabDossier.classList.toggle('active', rightTab === 'dossier');
+        tabDossier.setAttribute('aria-selected', rightTab === 'dossier' ? 'true' : 'false');
+
+        viewInspector.style.display = rightTab === 'inspector' ? 'flex' : 'none';
+        viewDossier.classList.toggle('visible', rightTab === 'dossier');
+
+        dossierPre.textContent = buildDossierMarkdown();
+      }
+
+      function renderAll() {
+        renderFindingsList();
+        renderInspector();
+        renderTabsAndDossier();
+      }
+
+      // Filter buttons
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeFilter = btn.getAttribute('data-filter');
+          const firstMatch = findings.find((f) => activeFilter === 'all' || f.category === activeFilter);
+          if (firstMatch && !findings.some((f) => f.id === selectedId && (activeFilter === 'all' || f.category === activeFilter))) {
+            selectedId = firstMatch.id;
+          }
+          renderAll();
+        });
+      });
+
+      tabInspector.addEventListener('click', () => {
+        rightTab = 'inspector';
+        renderAll();
+      });
+
+      tabDossier.addEventListener('click', () => {
+        rightTab = 'dossier';
+        renderAll();
+      });
+
+      // Copy Exact Repro Command
+      const btnCopyRepro = document.getElementById('btn-copy-repro');
+      btnCopyRepro.addEventListener('click', () => {
+        const current = findings.find((f) => f.id === selectedId) || findings[0];
+        copySafe(current.reproCmd);
+        btnCopyRepro.textContent = 'Copied Repro Cmd!';
+        setTimeout(() => {
+          btnCopyRepro.textContent = 'Copy Repro Command';
+        }, 1600);
+      });
+
+      function triggerMarkdownDownload(mdText) {
+        try {
+          const blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'dora-daemon-v0.4.1-high-sev-dossier.md';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (_) {
+          // Safe no-op in restricted sandboxes; dossier preview is rendered inline
+        }
+      }
+
+      // Primary Export High-Severity Dossier Action
+      exportBtn.addEventListener('click', () => {
+        rightTab = 'dossier';
+        renderAll();
+        const md = buildDossierMarkdown();
+        copySafe(md);
+        document.getElementById('dossier-banner-text').textContent =
+          'Dossier exported & copied to clipboard for dora-daemon v0.4.1 (' +
+          findings.filter((f) => f.includeInDossier).map((f) => f.id).join(', ') + ').';
+      });
+
+      const btnCopyDossier = document.getElementById('btn-copy-dossier');
+      btnCopyDossier.addEventListener('click', () => {
+        copySafe(buildDossierMarkdown());
+        btnCopyDossier.textContent = 'Copied!';
+        setTimeout(() => {
+          btnCopyDossier.textContent = 'Copy Markdown';
+        }, 1600);
+      });
+
+      document.getElementById('btn-download-dossier').addEventListener('click', () => {
+        triggerMarkdownDownload(buildDossierMarkdown());
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

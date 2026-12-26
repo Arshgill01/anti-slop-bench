@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>anti-slop-bench — 60-Artifact Baseline Leaderboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #F6F5F0;
+      color: #16181D;
+      font-family: "Helvetica Neue", Helvetica, Arial, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 20px 24px 44px;
+    }
+    .masthead {
+      border-top: 3px solid #16181D;
+      border-bottom: 1px solid #D6D3CA;
+      padding: 14px 0 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px 20px;
+    }
+    .masthead-main { min-width: 0; flex: 1 1 320px; }
+    .eyebrow {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #B02E20;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: #555962;
+      font-size: 13px;
+      max-width: 68ch;
+    }
+    .track-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .track-tab {
+      appearance: none;
+      border: 1px solid #16181D;
+      background: #FFFFFF;
+      color: #16181D;
+      font: 600 12px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      padding: 10px 14px;
+      min-height: 36px;
+      min-width: 36px;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+    }
+    .track-tab:hover { background: #ECEAE3; }
+    .track-tab.tab-active {
+      background: #16181D;
+      color: #FFFFFF;
+    }
+    .tab-count {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 11px;
+      opacity: 0.8;
+      margin-left: 4px;
+    }
+    .diag-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .diag-card {
+      background: #FFFFFF;
+      border: 1px solid #D6D3CA;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+    .diag-label {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.07em;
+      color: #555962;
+      margin-bottom: 5px;
+    }
+    .diag-value {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #16181D;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .diag-sub {
+      font-size: 11px;
+      font-weight: 400;
+      color: #555962;
+    }
+    .diag-sep { color: #555962; margin: 0 3px; }
+    .diag-meta {
+      margin-top: 5px;
+      font-size: 11.5px;
+      color: #555962;
+    }
+    .mini-bar {
+      display: block;
+      width: 100%;
+      height: 10px;
+      margin-top: 7px;
+    }
+    .badge {
+      display: inline-block;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      letter-spacing: 0.04em;
+    }
+    .badge-pass { background: #E3EFE8; color: #1A5634; border: 1px solid #9EC4AD; }
+    .badge-fail { background: #F7E2DF; color: #992216; border: 1px solid #D9958D; }
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .panel-card {
+      background: #FFFFFF;
+      border: 1px solid #D6D3CA;
+      padding: 14px 16px 16px;
+      min-width: 0;
+    }
+    .table-card { margin-bottom: 16px; }
+    .card-head {
+      border-bottom: 1px solid #ECEAE3;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .card-kicker {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: #B02E20;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+    .card-note {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: #555962;
+    }
+    .svg-frame { width: 100%; max-width: 100%; }
+    .chart-svg { width: 100%; height: auto; display: block; max-width: 100%; }
+    .empty-note {
+      padding: 18px 12px;
+      border: 1px dashed #D6D3CA;
+      color: #555962;
+      font-size: 13px;
+      background: #FAF9F5;
+    }
+    .table-scroll {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .telemetry-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .telemetry-table th, .telemetry-table td {
+      padding: 8px 9px;
+      border-bottom: 1px solid #ECEAE3;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .telemetry-table thead th {
+      background: #FAF9F5;
+      border-bottom: 2px solid #16181D;
+      font-size: 11px;
+      font-weight: 700;
+      color: #16181D;
+      vertical-align: bottom;
+    }
+    .telemetry-table th.num, .telemetry-table td.num {
+      text-align: right;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    .telemetry-table tbody tr:hover { background: #FAF9F5; }
+    .telemetry-table tbody tr.row-selected { background: #F5EBE8; }
+    .model-cell code {
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ci-cell { color: #555962; font-size: 11px; font-weight: 400; }
+    .th-sub { font-weight: 400; color: #555962; font-size: 10px; }
+    .sort-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 6px 4px;
+      min-height: 34px;
+      min-width: 34px;
+      cursor: pointer;
+      text-align: inherit;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+    }
+    .telemetry-table th.num .sort-btn { align-items: flex-end; }
+    .sort-btn:hover { color: #C63A2B; }
+    .sort-btn[data-dir="asc"]::after { content: " ^"; color: #C63A2B; }
+    .sort-btn[data-dir="desc"]::after { content: " v"; color: #C63A2B; }
+    .report-foot {
+      border-top: 1px solid #D6D3CA;
+      padding-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: #555962;
+    }
+    @media (max-width: 960px) {
+      .diag-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .page { padding: 12px 12px 28px; }
+      h1 { font-size: 21px; }
+      .diag-grid { grid-template-columns: minmax(0, 1fr); }
+      .panel-card { padding: 12px; }
+      .track-tab { padding: 9px 12px; min-height: 36px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <div class="masthead-main">
+        <div class="eyebrow">ANTI-SLOP-BENCH // BLIND PAIRWISE &amp; TELEMETRY REPORT</div>
+        <h1>anti-slop-bench — 60-Artifact Baseline Leaderboard</h1>
+        <p class="subtitle">Position-swapped blind judging paired with deterministic DOM and prose telemetry across 6 models and 450 swapped pairs.</p>
+      </div>
+      <nav class="track-bar" aria-label="Track filter">
+        <button type="button" class="track-tab tab-active" data-track-btn="all" aria-pressed="true">All Tracks <span class="tab-count">450</span></button><button type="button" class="track-tab" data-track-btn="ui" aria-pressed="false">UI Craft <span class="tab-count">240</span></button><button type="button" class="track-tab" data-track-btn="prose" aria-pressed="false">Technical Prose <span class="tab-count">210</span></button>
+      </nav>
+    </header>
+    <section class="track-panel" data-track-panel="all">
+    <div class="diag-grid">
+      <div class="diag-card">
+        <div class="diag-label">POSITION-BIAS FLIP RATE</div>
+        <div class="diag-value">1.8% <span class="diag-sub">/ max 25%</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Flip rate bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="0" y="2" width="1.8" height="6" fill="#234C6B"/>
+          <line x1="25.0" y1="0" x2="25.0" y2="10" stroke="#16181D" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">FIRST-SLOT BIAS</div>
+        <div class="diag-value">+0.006 <span class="diag-sub">(-0.50 to +0.50)</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="First-slot bias bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="50.0" y="2" width="1.0" height="6" fill="#234C6B"/>
+          <line x1="50" y1="0" x2="50" y2="10" stroke="#16181D" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">INTER-JUDGE AGREEMENT</div>
+        <div class="diag-value">kappa 0.922 <span class="diag-sep">|</span> alpha 0.922</div>
+        <div class="diag-meta">2 judges, 225 shared pairs</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">CONTROL GATE</div>
+        <div class="diag-value"><span class="badge badge-pass">CALIBRATION PASS</span></div>
+        <div class="diag-meta">craft vs slop: +3511.5 ELO</div>
+      </div>
+    </div>
+    <div class="two-col"><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 01</div><h2>Bradley-Terry ELO Forest Plot — All Tracks</h2><p class="card-note">L2-regularized MLE over position-swapped verdicts; 1,000 bootstrap resamples (seed 42), 95% CIs.</p></header><div class="svg-frame"><svg class="chart-svg" viewBox="0 0 660 340" role="img" aria-label="Bradley-Terry ELO forest plot for All Tracks">
+<title>Bradley-Terry ELO Forest Plot (All Tracks)</title>
+<rect x="0" y="0" width="660" height="340" fill="#FFFFFF"/>
+<rect x="0" y="34.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="78.0" x2="660" y2="78.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="78.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="122.0" x2="660" y2="122.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="122.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="166.0" x2="660" y2="166.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="166.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="210.0" x2="660" y2="210.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="210.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="254.0" x2="660" y2="254.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="254.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="298.0" x2="660" y2="298.0" stroke="#ECEAE3" stroke-width="1"/>
+<line x1="0" y1="34" x2="660" y2="34" stroke="#D6D3CA" stroke-width="1"/>
+<line x1="217.9" y1="34" x2="217.9" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="217.9" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">-1000</text>
+<line x1="288.7" y1="34" x2="288.7" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="288.7" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">0</text>
+<line x1="359.5" y1="34" x2="359.5" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="359.5" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">1000</text>
+<line x1="430.3" y1="34" x2="430.3" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="430.3" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">2000</text>
+<line x1="394.9" y1="30" x2="394.9" y2="298" stroke="#C63A2B" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="394.9" y="24" text-anchor="middle" fill="#C63A2B" font-size="10.5" font-weight="700" font-family="ui-monospace,Menlo,monospace">BASE 1500</text>
+<text x="340.0" y="334" text-anchor="middle" fill="#555962" font-size="10.5" letter-spacing="0.06em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">BRADLEY-TERRY ELO (95% BOOTSTRAP CI)</text>
+<g class="model-row-svg" data-model="baseline/craft_authored">
+<text x="8" y="60.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">01</text>
+<text x="32" y="60.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<line x1="461.1" y1="56.0" x2="465.9" y2="56.0" stroke="#C63A2B" stroke-width="2.2"/>
+<line x1="461.1" y1="50.0" x2="461.1" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<line x1="465.9" y1="50.0" x2="465.9" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<circle cx="463.4" cy="56.0" r="5.2" fill="#C63A2B" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_authored: ELO 2467.9 [2435.6, 2502.6], W/L/T 120.0/30.0/56</title></circle>
+<text x="504" y="60.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2467.9</text>
+<text x="562" y="60.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2436, 2503]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/craft_minimal">
+<text x="8" y="104.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">02</text>
+<text x="32" y="104.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<line x1="460.9" y1="100.0" x2="465.7" y2="100.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="460.9" y1="94.0" x2="460.9" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="465.7" y1="94.0" x2="465.7" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="463.2" cy="100.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_minimal: ELO 2464.6 [2432.4, 2500.0], W/L/T 119.5/30.5/57</title></circle>
+<text x="504" y="104.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2464.6</text>
+<text x="562" y="104.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2432, 2500]</text>
+</g>
+<g class="model-row-svg" data-model="antigravity/gemini-4-carbon">
+<text x="8" y="148.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">03</text>
+<text x="32" y="148.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<line x1="448.9" y1="144.0" x2="454.2" y2="144.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="448.9" y1="138.0" x2="448.9" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="454.2" y1="138.0" x2="454.2" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="451.5" cy="144.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-carbon: ELO 2300.1 [2263.1, 2337.2], W/L/T 93.5/56.5/45</title></circle>
+<text x="504" y="148.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2300.1</text>
+<text x="562" y="148.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2263, 2337]</text>
+</g>
+<g class="model-row-svg" data-model="antigravity/gemini-4-neon">
+<text x="8" y="192.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">04</text>
+<text x="32" y="192.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<line x1="445.7" y1="188.0" x2="451.1" y2="188.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="445.7" y1="182.0" x2="445.7" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="451.1" y1="182.0" x2="451.1" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="448.5" cy="188.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-neon: ELO 2257.1 [2218.2, 2294.4], W/L/T 87.0/63.0/44</title></circle>
+<text x="504" y="192.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2257.1</text>
+<text x="562" y="192.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2218, 2294]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/borderline_decoy">
+<text x="8" y="236.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">05</text>
+<text x="32" y="236.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<line x1="326.2" y1="232.0" x2="329.7" y2="232.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="326.2" y1="226.0" x2="326.2" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="329.7" y1="226.0" x2="329.7" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="328.1" cy="232.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/borderline_decoy: ELO 557.2 [529.8, 580.0], W/L/T 30.0/120.0/0</title></circle>
+<text x="504" y="236.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">557.2</text>
+<text x="562" y="236.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[530, 580]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/slop_control">
+<text x="8" y="280.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">06</text>
+<text x="32" y="280.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">baseline/slop_control<title>baseline/slop_control</title></text>
+<line x1="211.6" y1="276.0" x2="218.2" y2="276.0" stroke="#6E737D" stroke-width="2.2"/>
+<line x1="211.6" y1="270.0" x2="211.6" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<line x1="218.2" y1="270.0" x2="218.2" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<circle cx="214.5" cy="276.0" r="5.2" fill="#6E737D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/slop_control: ELO -1046.9 [-1088.1, -995.0], W/L/T 0.0/150.0/0</title></circle>
+<text x="504" y="280.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">-1046.9</text>
+<text x="562" y="280.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[-1088, -995]</text>
+</g>
+</svg></div></article><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 02</div><h2>Head-to-Head Pairwise Win Matrix — All Tracks</h2><p class="card-note">Row model win share vs. column model; order-flipped pairs resolve to ties (0.5 each) and are counted in flip rate above.</p></header><div class="svg-frame"><svg class="chart-svg matrix-svg" viewBox="0 0 528 432" role="img" aria-label="Head-to-head pairwise win-rate matrix for All Tracks">
+<title>Head-to-Head Win-Rate Matrix (All Tracks)</title>
+<rect x="0" y="0" width="528" height="432" fill="#FFFFFF"/>
+<text x="8" y="22" fill="#555962" font-size="10" letter-spacing="0.05em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">ROW VS COL</text>
+<text x="8" y="36" fill="#7A7E87" font-size="9.5" font-family="ui-monospace,Menlo,monospace">win % (n)</text>
+<text x="182.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_aut..<title>baseline/craft_authored</title></text>
+<text x="242.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_min..<title>baseline/craft_minimal</title></text>
+<text x="302.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-carbon</title></text>
+<text x="362.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-neon</title></text>
+<text x="422.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderlin..<title>baseline/borderline_decoy</title></text>
+<text x="482.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_cont..<title>baseline/slop_control</title></text>
+<text x="142" y="88.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<rect x="153" y="55" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_authored: n/a</title></rect>
+<text x="182.0" y="88.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="213" y="55" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_minimal: 51.7% (30 matches)</title></rect>
+<text x="242.0" y="83.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">52%</text>
+<text x="242.0" y="97.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="273" y="55" width="58" height="58" fill="#4F7D9E" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-carbon: 73.3% (30 matches)</title></rect>
+<text x="302.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">73%</text>
+<text x="302.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="333" y="55" width="58" height="58" fill="#4F7D9E" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-neon: 75.0% (30 matches)</title></rect>
+<text x="362.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">75%</text>
+<text x="362.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="393" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/borderline_decoy: 100.0% (30 matches)</title></rect>
+<text x="422.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="453" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/slop_control: 100.0% (30 matches)</title></rect>
+<text x="482.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<text x="142" y="148.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<rect x="153" y="115" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_authored: 48.3% (30 matches)</title></rect>
+<text x="182.0" y="143.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">48%</text>
+<text x="182.0" y="157.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="213" y="115" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_minimal: n/a</title></rect>
+<text x="242.0" y="148.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="273" y="115" width="58" height="58" fill="#4F7D9E" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-carbon: 73.3% (30 matches)</title></rect>
+<text x="302.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">73%</text>
+<text x="302.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="333" y="115" width="58" height="58" fill="#4F7D9E" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-neon: 76.7% (30 matches)</title></rect>
+<text x="362.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">77%</text>
+<text x="362.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="393" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/borderline_decoy: 100.0% (30 matches)</title></rect>
+<text x="422.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="453" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/slop_control: 100.0% (30 matches)</title></rect>
+<text x="482.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<text x="142" y="208.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<rect x="153" y="175" width="58" height="58" fill="#DE9C93" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_authored: 26.7% (30 matches)</title></rect>
+<text x="182.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">27%</text>
+<text x="182.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="213" y="175" width="58" height="58" fill="#DE9C93" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_minimal: 26.7% (30 matches)</title></rect>
+<text x="242.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">27%</text>
+<text x="242.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="273" y="175" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-carbon: n/a</title></rect>
+<text x="302.0" y="208.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="333" y="175" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-neon: 58.3% (30 matches)</title></rect>
+<text x="362.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">58%</text>
+<text x="362.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="393" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/borderline_decoy: 100.0% (30 matches)</title></rect>
+<text x="422.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="453" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/slop_control: 100.0% (30 matches)</title></rect>
+<text x="482.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<text x="142" y="268.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<rect x="153" y="235" width="58" height="58" fill="#DE9C93" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_authored: 25.0% (30 matches)</title></rect>
+<text x="182.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">25%</text>
+<text x="182.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="213" y="235" width="58" height="58" fill="#DE9C93" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_minimal: 23.3% (30 matches)</title></rect>
+<text x="242.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">23%</text>
+<text x="242.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="273" y="235" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-carbon: 41.7% (30 matches)</title></rect>
+<text x="302.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">42%</text>
+<text x="302.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="333" y="235" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-neon: n/a</title></rect>
+<text x="362.0" y="268.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="393" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/borderline_decoy: 100.0% (30 matches)</title></rect>
+<text x="422.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="453" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/slop_control: 100.0% (30 matches)</title></rect>
+<text x="482.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<text x="142" y="328.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<rect x="153" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_authored: 0.0% (30 matches)</title></rect>
+<text x="182.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="213" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_minimal: 0.0% (30 matches)</title></rect>
+<text x="242.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="273" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-carbon: 0.0% (30 matches)</title></rect>
+<text x="302.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="333" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-neon: 0.0% (30 matches)</title></rect>
+<text x="362.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="393" y="295" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/borderline_decoy: n/a</title></rect>
+<text x="422.0" y="328.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="453" y="295" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/slop_control: 100.0% (30 matches)</title></rect>
+<text x="482.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<text x="142" y="388.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_control<title>baseline/slop_control</title></text>
+<rect x="153" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_authored: 0.0% (30 matches)</title></rect>
+<text x="182.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="213" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_minimal: 0.0% (30 matches)</title></rect>
+<text x="242.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="273" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-carbon: 0.0% (30 matches)</title></rect>
+<text x="302.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="333" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-neon: 0.0% (30 matches)</title></rect>
+<text x="362.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="393" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/borderline_decoy: 0.0% (30 matches)</title></rect>
+<text x="422.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="422.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=30</text>
+<rect x="453" y="355" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/slop_control: n/a</title></rect>
+<text x="482.0" y="388.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+</svg></div></article></div><article class="panel-card table-card"><header class="card-head"><div class="card-kicker">TBL. 03</div><h2>Deterministic Telemetry &amp; Rubric Breakdown — All Tracks</h2><p class="card-note">Lower Prose Slop and DOM Slop indices indicate cleaner craft; rubric dimensions follow the 0-4 contract scale. Click column headers to sort.</p></header>
+    <div class="table-scroll">
+      <table class="telemetry-table" data-sortable-table="true">
+        <thead>
+          <tr>
+            <th><button type="button" class="sort-btn" data-sort-key="model" data-sort-type="str">Model</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="elo" data-sort-type="num">ELO (95% CI)</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="slop" data-sort-type="num">Prose Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="dom" data-sort-type="num">DOM Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="rubric" data-sort-type="num">Rubric<br><span class="th-sub">0-100</span></button></th>
+            <th class="num">First Act.<br><span class="th-sub">0-4</span></th><th class="num">Coherence<br><span class="th-sub">0-4</span></th><th class="num">Signal<br><span class="th-sub">0-4</span></th><th class="num">Cadence<br><span class="th-sub">0-4</span></th><th class="num">Restraint<br><span class="th-sub">0-4</span></th><th class="num">Asset Fit<br><span class="th-sub">0-4</span></th><th class="num">Grounding<br><span class="th-sub">0-4</span></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="del" data-sort-type="num">Avg Del.<br><span class="th-sub">count</span></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="model-row" data-model="baseline/craft_authored" data-sort-model="baseline/craft_authored" data-sort-elo="2467.90" data-sort-slop="0.00" data-sort-dom="1.69" data-sort-rubric="99.50" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_authored</code></td><td class="num"><strong>2467.9</strong> <span class="ci-cell">[2436, 2503]</span></td><td class="num">0.0</td><td class="num">1.7</td><td class="num">99.5</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">3.86</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="baseline/craft_minimal" data-sort-model="baseline/craft_minimal" data-sort-elo="2464.60" data-sort-slop="0.00" data-sort-dom="3.19" data-sort-rubric="100.00" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_minimal</code></td><td class="num"><strong>2464.6</strong> <span class="ci-cell">[2432, 2500]</span></td><td class="num">0.0</td><td class="num">3.2</td><td class="num">100.0</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="antigravity/gemini-4-carbon" data-sort-model="antigravity/gemini-4-carbon" data-sort-elo="2300.10" data-sort-slop="0.00" data-sort-dom="20.12" data-sort-rubric="98.17" data-sort-del="0.20"><td class="model-cell"><code>antigravity/gemini-4-carbon</code></td><td class="num"><strong>2300.1</strong> <span class="ci-cell">[2263, 2337]</span></td><td class="num">0.0</td><td class="num">20.1</td><td class="num">98.2</td><td class="num">4.00</td><td class="num">3.75</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">3.80</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.20</td></tr><tr class="model-row" data-model="antigravity/gemini-4-neon" data-sort-model="antigravity/gemini-4-neon" data-sort-elo="2257.10" data-sort-slop="0.43" data-sort-dom="24.75" data-sort-rubric="98.67" data-sort-del="0.13"><td class="model-cell"><code>antigravity/gemini-4-neon</code></td><td class="num"><strong>2257.1</strong> <span class="ci-cell">[2218, 2294]</span></td><td class="num">0.4</td><td class="num">24.8</td><td class="num">98.7</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">3.71</td><td class="num">3.93</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.13</td></tr><tr class="model-row" data-model="baseline/borderline_decoy" data-sort-model="baseline/borderline_decoy" data-sort-elo="557.20" data-sort-slop="20.83" data-sort-dom="46.75" data-sort-rubric="70.42" data-sort-del="2.87"><td class="model-cell"><code>baseline/borderline_decoy</code></td><td class="num"><strong>557.2</strong> <span class="ci-cell">[530, 580]</span></td><td class="num">20.8</td><td class="num">46.8</td><td class="num">70.4</td><td class="num">2.50</td><td class="num">3.38</td><td class="num">4.00</td><td class="num">2.71</td><td class="num">1.20</td><td class="num">3.50</td><td class="num">4.00</td><td class="num">2.87</td></tr><tr class="model-row" data-model="baseline/slop_control" data-sort-model="baseline/slop_control" data-sort-elo="-1046.90" data-sort-slop="98.09" data-sort-dom="91.53" data-sort-rubric="42.58" data-sort-del="14.13"><td class="model-cell"><code>baseline/slop_control</code></td><td class="num"><strong>-1046.9</strong> <span class="ci-cell">[-1088, -995]</span></td><td class="num">98.1</td><td class="num">91.5</td><td class="num">42.6</td><td class="num">1.50</td><td class="num">3.00</td><td class="num">4.00</td><td class="num">0.14</td><td class="num">0.00</td><td class="num">1.25</td><td class="num">3.00</td><td class="num">14.13</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </article></section><section class="track-panel" data-track-panel="ui" hidden>
+    <div class="diag-grid">
+      <div class="diag-card">
+        <div class="diag-label">POSITION-BIAS FLIP RATE</div>
+        <div class="diag-value">1.7% <span class="diag-sub">/ max 25%</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Flip rate bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="0" y="2" width="1.7" height="6" fill="#234C6B"/>
+          <line x1="25.0" y1="0" x2="25.0" y2="10" stroke="#16181D" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">FIRST-SLOT BIAS</div>
+        <div class="diag-value">+0.005 <span class="diag-sub">(-0.50 to +0.50)</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="First-slot bias bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="50.0" y="2" width="1.0" height="6" fill="#234C6B"/>
+          <line x1="50" y1="0" x2="50" y2="10" stroke="#16181D" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">INTER-JUDGE AGREEMENT</div>
+        <div class="diag-value">kappa 0.901 <span class="diag-sep">|</span> alpha 0.901</div>
+        <div class="diag-meta">2 judges, 120 shared pairs</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">CONTROL GATE</div>
+        <div class="diag-value"><span class="badge badge-pass">CALIBRATION PASS</span></div>
+        <div class="diag-meta">craft vs slop: +3506.9 ELO</div>
+      </div>
+    </div>
+    <div class="two-col"><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 01</div><h2>Bradley-Terry ELO Forest Plot — UI Craft</h2><p class="card-note">L2-regularized MLE over position-swapped verdicts; 1,000 bootstrap resamples (seed 42), 95% CIs.</p></header><div class="svg-frame"><svg class="chart-svg" viewBox="0 0 660 340" role="img" aria-label="Bradley-Terry ELO forest plot for UI Craft">
+<title>Bradley-Terry ELO Forest Plot (UI Craft)</title>
+<rect x="0" y="0" width="660" height="340" fill="#FFFFFF"/>
+<rect x="0" y="34.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="78.0" x2="660" y2="78.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="78.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="122.0" x2="660" y2="122.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="122.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="166.0" x2="660" y2="166.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="166.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="210.0" x2="660" y2="210.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="210.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="254.0" x2="660" y2="254.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="254.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="298.0" x2="660" y2="298.0" stroke="#ECEAE3" stroke-width="1"/>
+<line x1="0" y1="34" x2="660" y2="34" stroke="#D6D3CA" stroke-width="1"/>
+<line x1="284.2" y1="34" x2="284.2" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="284.2" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">0</text>
+<line x1="385.7" y1="34" x2="385.7" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="385.7" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">1500</text>
+<line x1="487.2" y1="34" x2="487.2" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="487.2" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">3000</text>
+<line x1="385.7" y1="30" x2="385.7" y2="298" stroke="#C63A2B" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="385.7" y="24" text-anchor="middle" fill="#C63A2B" font-size="10.5" font-weight="700" font-family="ui-monospace,Menlo,monospace">BASE 1500</text>
+<text x="340.0" y="334" text-anchor="middle" fill="#555962" font-size="10.5" letter-spacing="0.06em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">BRADLEY-TERRY ELO (95% BOOTSTRAP CI)</text>
+<g class="model-row-svg" data-model="baseline/craft_authored">
+<text x="8" y="60.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">01</text>
+<text x="32" y="60.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<line x1="455.2" y1="56.0" x2="467.8" y2="56.0" stroke="#C63A2B" stroke-width="2.2"/>
+<line x1="455.2" y1="50.0" x2="455.2" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<line x1="467.8" y1="50.0" x2="467.8" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<circle cx="460.0" cy="56.0" r="5.2" fill="#C63A2B" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_authored: ELO 2597.4 [2526.8, 2713.2], W/L/T 71.0/9.0/18</title></circle>
+<text x="504" y="60.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2597.4</text>
+<text x="562" y="60.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2527, 2713]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/craft_minimal">
+<text x="8" y="104.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">02</text>
+<text x="32" y="104.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<line x1="452.6" y1="100.0" x2="464.7" y2="100.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="452.6" y1="94.0" x2="452.6" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="464.7" y1="94.0" x2="464.7" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="457.1" cy="100.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_minimal: ELO 2554.2 [2488.7, 2666.6], W/L/T 68.5/11.5/19</title></circle>
+<text x="504" y="104.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2554.2</text>
+<text x="562" y="104.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2489, 2667]</text>
+</g>
+<g class="model-row-svg" data-model="antigravity/gemini-4-carbon">
+<text x="8" y="148.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">03</text>
+<text x="32" y="148.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<line x1="421.7" y1="144.0" x2="433.0" y2="144.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="421.7" y1="138.0" x2="421.7" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="433.0" y1="138.0" x2="433.0" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="428.4" cy="144.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-carbon: ELO 2130.5 [2032.5, 2198.6], W/L/T 42.5/37.5/7</title></circle>
+<text x="504" y="148.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2130.5</text>
+<text x="562" y="148.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2032, 2199]</text>
+</g>
+<g class="model-row-svg" data-model="antigravity/gemini-4-neon">
+<text x="8" y="192.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">04</text>
+<text x="32" y="192.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<line x1="421.0" y1="188.0" x2="433.0" y2="188.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="421.0" y1="182.0" x2="421.0" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="433.0" y1="182.0" x2="433.0" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="427.8" cy="188.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-neon: ELO 2121.9 [2021.9, 2198.6], W/L/T 42.0/38.0/10</title></circle>
+<text x="504" y="192.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2121.9</text>
+<text x="562" y="192.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2022, 2199]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/borderline_decoy">
+<text x="8" y="236.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">05</text>
+<text x="32" y="236.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<line x1="317.0" y1="232.0" x2="324.2" y2="232.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="317.0" y1="226.0" x2="317.0" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="324.2" y1="226.0" x2="324.2" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="321.3" cy="232.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/borderline_decoy: ELO 548.7 [485.1, 591.6], W/L/T 16.0/64.0/0</title></circle>
+<text x="504" y="236.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">548.7</text>
+<text x="562" y="236.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[485, 592]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/slop_control">
+<text x="8" y="280.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">06</text>
+<text x="32" y="280.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">baseline/slop_control<title>baseline/slop_control</title></text>
+<line x1="214.3" y1="276.0" x2="225.3" y2="276.0" stroke="#6E737D" stroke-width="2.2"/>
+<line x1="214.3" y1="270.0" x2="214.3" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<line x1="225.3" y1="270.0" x2="225.3" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<circle cx="219.7" cy="276.0" r="5.2" fill="#6E737D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/slop_control: ELO -952.7 [-1031.5, -869.6], W/L/T 0.0/80.0/0</title></circle>
+<text x="504" y="280.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">-952.7</text>
+<text x="562" y="280.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[-1032, -870]</text>
+</g>
+</svg></div></article><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 02</div><h2>Head-to-Head Pairwise Win Matrix — UI Craft</h2><p class="card-note">Row model win share vs. column model; order-flipped pairs resolve to ties (0.5 each) and are counted in flip rate above.</p></header><div class="svg-frame"><svg class="chart-svg matrix-svg" viewBox="0 0 528 432" role="img" aria-label="Head-to-head pairwise win-rate matrix for UI Craft">
+<title>Head-to-Head Win-Rate Matrix (UI Craft)</title>
+<rect x="0" y="0" width="528" height="432" fill="#FFFFFF"/>
+<text x="8" y="22" fill="#555962" font-size="10" letter-spacing="0.05em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">ROW VS COL</text>
+<text x="8" y="36" fill="#7A7E87" font-size="9.5" font-family="ui-monospace,Menlo,monospace">win % (n)</text>
+<text x="182.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_aut..<title>baseline/craft_authored</title></text>
+<text x="242.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_min..<title>baseline/craft_minimal</title></text>
+<text x="302.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-carbon</title></text>
+<text x="362.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-neon</title></text>
+<text x="422.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderlin..<title>baseline/borderline_decoy</title></text>
+<text x="482.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_cont..<title>baseline/slop_control</title></text>
+<text x="142" y="88.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<rect x="153" y="55" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_authored: n/a</title></rect>
+<text x="182.0" y="88.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="213" y="55" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_minimal: 56.2% (16 matches)</title></rect>
+<text x="242.0" y="83.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">56%</text>
+<text x="242.0" y="97.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="273" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-carbon: 96.9% (16 matches)</title></rect>
+<text x="302.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">97%</text>
+<text x="302.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="333" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-neon: 90.6% (16 matches)</title></rect>
+<text x="362.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">91%</text>
+<text x="362.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="393" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/borderline_decoy: 100.0% (16 matches)</title></rect>
+<text x="422.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="453" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/slop_control: 100.0% (16 matches)</title></rect>
+<text x="482.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<text x="142" y="148.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<rect x="153" y="115" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_authored: 43.8% (16 matches)</title></rect>
+<text x="182.0" y="143.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">44%</text>
+<text x="182.0" y="157.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="213" y="115" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_minimal: n/a</title></rect>
+<text x="242.0" y="148.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="273" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-carbon: 93.8% (16 matches)</title></rect>
+<text x="302.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">94%</text>
+<text x="302.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="333" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-neon: 90.6% (16 matches)</title></rect>
+<text x="362.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">91%</text>
+<text x="362.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="393" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/borderline_decoy: 100.0% (16 matches)</title></rect>
+<text x="422.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="453" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/slop_control: 100.0% (16 matches)</title></rect>
+<text x="482.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<text x="142" y="208.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<rect x="153" y="175" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_authored: 3.1% (16 matches)</title></rect>
+<text x="182.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">3%</text>
+<text x="182.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="213" y="175" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_minimal: 6.2% (16 matches)</title></rect>
+<text x="242.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">6%</text>
+<text x="242.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="273" y="175" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-carbon: n/a</title></rect>
+<text x="302.0" y="208.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="333" y="175" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-neon: 56.2% (16 matches)</title></rect>
+<text x="362.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">56%</text>
+<text x="362.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="393" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/borderline_decoy: 100.0% (16 matches)</title></rect>
+<text x="422.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="453" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/slop_control: 100.0% (16 matches)</title></rect>
+<text x="482.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<text x="142" y="268.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<rect x="153" y="235" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_authored: 9.4% (16 matches)</title></rect>
+<text x="182.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">9%</text>
+<text x="182.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="213" y="235" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_minimal: 9.4% (16 matches)</title></rect>
+<text x="242.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">9%</text>
+<text x="242.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="273" y="235" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-carbon: 43.8% (16 matches)</title></rect>
+<text x="302.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">44%</text>
+<text x="302.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="333" y="235" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-neon: n/a</title></rect>
+<text x="362.0" y="268.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="393" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/borderline_decoy: 100.0% (16 matches)</title></rect>
+<text x="422.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="453" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/slop_control: 100.0% (16 matches)</title></rect>
+<text x="482.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<text x="142" y="328.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<rect x="153" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_authored: 0.0% (16 matches)</title></rect>
+<text x="182.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="213" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_minimal: 0.0% (16 matches)</title></rect>
+<text x="242.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="273" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-carbon: 0.0% (16 matches)</title></rect>
+<text x="302.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="333" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-neon: 0.0% (16 matches)</title></rect>
+<text x="362.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="393" y="295" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/borderline_decoy: n/a</title></rect>
+<text x="422.0" y="328.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="453" y="295" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/slop_control: 100.0% (16 matches)</title></rect>
+<text x="482.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<text x="142" y="388.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_control<title>baseline/slop_control</title></text>
+<rect x="153" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_authored: 0.0% (16 matches)</title></rect>
+<text x="182.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="213" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_minimal: 0.0% (16 matches)</title></rect>
+<text x="242.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="273" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-carbon: 0.0% (16 matches)</title></rect>
+<text x="302.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="333" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-neon: 0.0% (16 matches)</title></rect>
+<text x="362.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="393" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/borderline_decoy: 0.0% (16 matches)</title></rect>
+<text x="422.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="422.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=16</text>
+<rect x="453" y="355" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/slop_control: n/a</title></rect>
+<text x="482.0" y="388.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+</svg></div></article></div><article class="panel-card table-card"><header class="card-head"><div class="card-kicker">TBL. 03</div><h2>Deterministic Telemetry &amp; Rubric Breakdown — UI Craft</h2><p class="card-note">Lower Prose Slop and DOM Slop indices indicate cleaner craft; rubric dimensions follow the 0-4 contract scale. Click column headers to sort.</p></header>
+    <div class="table-scroll">
+      <table class="telemetry-table" data-sortable-table="true">
+        <thead>
+          <tr>
+            <th><button type="button" class="sort-btn" data-sort-key="model" data-sort-type="str">Model</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="elo" data-sort-type="num">ELO (95% CI)</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="slop" data-sort-type="num">Prose Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="dom" data-sort-type="num">DOM Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="rubric" data-sort-type="num">Rubric<br><span class="th-sub">0-100</span></button></th>
+            <th class="num">First Act.<br><span class="th-sub">0-4</span></th><th class="num">Coherence<br><span class="th-sub">0-4</span></th><th class="num">Restraint<br><span class="th-sub">0-4</span></th><th class="num">Asset Fit<br><span class="th-sub">0-4</span></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="del" data-sort-type="num">Avg Del.<br><span class="th-sub">count</span></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="model-row" data-model="baseline/craft_authored" data-sort-model="baseline/craft_authored" data-sort-elo="2597.40" data-sort-slop="999" data-sort-dom="1.69" data-sort-rubric="100.00" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_authored</code></td><td class="num"><strong>2597.4</strong> <span class="ci-cell">[2527, 2713]</span></td><td class="num">--</td><td class="num">1.7</td><td class="num">100.0</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="baseline/craft_minimal" data-sort-model="baseline/craft_minimal" data-sort-elo="2554.20" data-sort-slop="999" data-sort-dom="3.19" data-sort-rubric="100.00" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_minimal</code></td><td class="num"><strong>2554.2</strong> <span class="ci-cell">[2489, 2667]</span></td><td class="num">--</td><td class="num">3.2</td><td class="num">100.0</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="antigravity/gemini-4-carbon" data-sort-model="antigravity/gemini-4-carbon" data-sort-elo="2130.50" data-sort-slop="999" data-sort-dom="20.12" data-sort-rubric="96.56" data-sort-del="0.38"><td class="model-cell"><code>antigravity/gemini-4-carbon</code></td><td class="num"><strong>2130.5</strong> <span class="ci-cell">[2032, 2199]</span></td><td class="num">--</td><td class="num">20.1</td><td class="num">96.6</td><td class="num">4.00</td><td class="num">3.75</td><td class="num">3.62</td><td class="num">4.00</td><td class="num">0.38</td></tr><tr class="model-row" data-model="antigravity/gemini-4-neon" data-sort-model="antigravity/gemini-4-neon" data-sort-elo="2121.90" data-sort-slop="999" data-sort-dom="24.75" data-sort-rubric="99.38" data-sort-del="0.25"><td class="model-cell"><code>antigravity/gemini-4-neon</code></td><td class="num"><strong>2121.9</strong> <span class="ci-cell">[2022, 2199]</span></td><td class="num">--</td><td class="num">24.8</td><td class="num">99.4</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">3.88</td><td class="num">4.00</td><td class="num">0.25</td></tr><tr class="model-row" data-model="baseline/borderline_decoy" data-sort-model="baseline/borderline_decoy" data-sort-elo="548.70" data-sort-slop="999" data-sort-dom="46.75" data-sort-rubric="59.22" data-sort-del="4.00"><td class="model-cell"><code>baseline/borderline_decoy</code></td><td class="num"><strong>548.7</strong> <span class="ci-cell">[485, 592]</span></td><td class="num">--</td><td class="num">46.8</td><td class="num">59.2</td><td class="num">2.50</td><td class="num">3.38</td><td class="num">0.00</td><td class="num">3.50</td><td class="num">4.00</td></tr><tr class="model-row" data-model="baseline/slop_control" data-sort-model="baseline/slop_control" data-sort-elo="-952.70" data-sort-slop="999" data-sort-dom="91.53" data-sort-rubric="38.44" data-sort-del="15.25"><td class="model-cell"><code>baseline/slop_control</code></td><td class="num"><strong>-952.7</strong> <span class="ci-cell">[-1032, -870]</span></td><td class="num">--</td><td class="num">91.5</td><td class="num">38.4</td><td class="num">1.50</td><td class="num">3.00</td><td class="num">0.00</td><td class="num">1.25</td><td class="num">15.25</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </article></section><section class="track-panel" data-track-panel="prose" hidden>
+    <div class="diag-grid">
+      <div class="diag-card">
+        <div class="diag-label">POSITION-BIAS FLIP RATE</div>
+        <div class="diag-value">1.9% <span class="diag-sub">/ max 25%</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Flip rate bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="0" y="2" width="1.9" height="6" fill="#234C6B"/>
+          <line x1="25.0" y1="0" x2="25.0" y2="10" stroke="#16181D" stroke-width="1.4"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">FIRST-SLOT BIAS</div>
+        <div class="diag-value">+0.007 <span class="diag-sub">(-0.50 to +0.50)</span></div>
+        <svg class="mini-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="First-slot bias bar">
+          <rect x="0" y="2" width="100" height="6" fill="#ECEAE3"/>
+          <rect x="50.0" y="2" width="1.0" height="6" fill="#234C6B"/>
+          <line x1="50" y1="0" x2="50" y2="10" stroke="#16181D" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">INTER-JUDGE AGREEMENT</div>
+        <div class="diag-value">kappa 0.938 <span class="diag-sep">|</span> alpha 0.938</div>
+        <div class="diag-meta">2 judges, 105 shared pairs</div>
+      </div>
+      <div class="diag-card">
+        <div class="diag-label">CONTROL GATE</div>
+        <div class="diag-value"><span class="badge badge-pass">CALIBRATION PASS</span></div>
+        <div class="diag-meta">craft vs slop: +3159.6 ELO</div>
+      </div>
+    </div>
+    <div class="two-col"><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 01</div><h2>Bradley-Terry ELO Forest Plot — Technical Prose</h2><p class="card-note">L2-regularized MLE over position-swapped verdicts; 1,000 bootstrap resamples (seed 42), 95% CIs.</p></header><div class="svg-frame"><svg class="chart-svg" viewBox="0 0 660 340" role="img" aria-label="Bradley-Terry ELO forest plot for Technical Prose">
+<title>Bradley-Terry ELO Forest Plot (Technical Prose)</title>
+<rect x="0" y="0" width="660" height="340" fill="#FFFFFF"/>
+<rect x="0" y="34.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="78.0" x2="660" y2="78.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="78.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="122.0" x2="660" y2="122.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="122.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="166.0" x2="660" y2="166.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="166.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="210.0" x2="660" y2="210.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="210.0" width="660" height="44" fill="#FFFFFF"/>
+<line x1="0" y1="254.0" x2="660" y2="254.0" stroke="#ECEAE3" stroke-width="1"/>
+<rect x="0" y="254.0" width="660" height="44" fill="#FAF9F5"/>
+<line x1="0" y1="298.0" x2="660" y2="298.0" stroke="#ECEAE3" stroke-width="1"/>
+<line x1="0" y1="34" x2="660" y2="34" stroke="#D6D3CA" stroke-width="1"/>
+<line x1="205.5" y1="34" x2="205.5" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="205.5" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">-1000</text>
+<line x1="283.5" y1="34" x2="283.5" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="283.5" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">0</text>
+<line x1="361.4" y1="34" x2="361.4" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="361.4" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">1000</text>
+<line x1="439.4" y1="34" x2="439.4" y2="298" stroke="#E5E2D9" stroke-width="1"/>
+<text x="439.4" y="316" text-anchor="middle" fill="#555962" font-size="11.5" font-family="ui-monospace,Menlo,monospace">2000</text>
+<line x1="400.4" y1="30" x2="400.4" y2="298" stroke="#C63A2B" stroke-width="1.2" stroke-dasharray="3 3"/>
+<text x="400.4" y="24" text-anchor="middle" fill="#C63A2B" font-size="10.5" font-weight="700" font-family="ui-monospace,Menlo,monospace">BASE 1500</text>
+<text x="340.0" y="334" text-anchor="middle" fill="#555962" font-size="10.5" letter-spacing="0.06em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">BRADLEY-TERRY ELO (95% BOOTSTRAP CI)</text>
+<g class="model-row-svg" data-model="antigravity/gemini-4-carbon">
+<text x="8" y="60.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">01</text>
+<text x="32" y="60.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<line x1="462.8" y1="56.0" x2="467.5" y2="56.0" stroke="#C63A2B" stroke-width="2.2"/>
+<line x1="462.8" y1="50.0" x2="462.8" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<line x1="467.5" y1="50.0" x2="467.5" y2="62.0" stroke="#C63A2B" stroke-width="1.6"/>
+<circle cx="465.2" cy="56.0" r="5.2" fill="#C63A2B" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-carbon: ELO 2330.8 [2300.1, 2360.7], W/L/T 51.0/19.0/38</title></circle>
+<text x="504" y="60.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2330.8</text>
+<text x="562" y="60.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2300, 2361]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/craft_minimal">
+<text x="8" y="104.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">02</text>
+<text x="32" y="104.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<line x1="462.9" y1="100.0" x2="467.6" y2="100.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="462.9" y1="94.0" x2="462.9" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="467.6" y1="94.0" x2="467.6" y2="106.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="465.2" cy="100.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_minimal: ELO 2330.8 [2300.7, 2360.9], W/L/T 51.0/19.0/38</title></circle>
+<text x="504" y="104.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2330.8</text>
+<text x="562" y="104.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2301, 2361]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/craft_authored">
+<text x="8" y="148.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">03</text>
+<text x="32" y="148.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<line x1="460.8" y1="144.0" x2="465.5" y2="144.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="460.8" y1="138.0" x2="460.8" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="465.5" y1="138.0" x2="465.5" y2="150.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="463.3" cy="144.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/craft_authored: ELO 2305.7 [2273.8, 2334.8], W/L/T 49.0/21.0/38</title></circle>
+<text x="504" y="148.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2305.7</text>
+<text x="562" y="148.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2274, 2335]</text>
+</g>
+<g class="model-row-svg" data-model="antigravity/gemini-4-neon">
+<text x="8" y="192.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">04</text>
+<text x="32" y="192.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<line x1="456.4" y1="188.0" x2="462.0" y2="188.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="456.4" y1="182.0" x2="456.4" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="462.0" y1="182.0" x2="462.0" y2="194.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="459.3" cy="188.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>antigravity/gemini-4-neon: ELO 2255.4 [2217.7, 2289.9], W/L/T 45.0/25.0/34</title></circle>
+<text x="504" y="192.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">2255.4</text>
+<text x="562" y="192.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[2218, 2290]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/borderline_decoy">
+<text x="8" y="236.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">05</text>
+<text x="32" y="236.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<line x1="330.3" y1="232.0" x2="335.0" y2="232.0" stroke="#16181D" stroke-width="2.2"/>
+<line x1="330.3" y1="226.0" x2="330.3" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<line x1="335.0" y1="226.0" x2="335.0" y2="238.0" stroke="#16181D" stroke-width="1.6"/>
+<circle cx="332.7" cy="232.0" r="5.2" fill="#16181D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/borderline_decoy: ELO 631.3 [600.3, 660.7], W/L/T 14.0/56.0/0</title></circle>
+<text x="504" y="236.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">631.3</text>
+<text x="562" y="236.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[600, 661]</text>
+</g>
+<g class="model-row-svg" data-model="baseline/slop_control">
+<text x="8" y="280.5" fill="#7A7E87" font-size="11.5" font-family="ui-monospace,Menlo,monospace">06</text>
+<text x="32" y="280.5" fill="#16181D" font-size="12.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">baseline/slop_control<title>baseline/slop_control</title></text>
+<line x1="212.4" y1="276.0" x2="223.7" y2="276.0" stroke="#6E737D" stroke-width="2.2"/>
+<line x1="212.4" y1="270.0" x2="212.4" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<line x1="223.7" y1="270.0" x2="223.7" y2="282.0" stroke="#6E737D" stroke-width="1.6"/>
+<circle cx="216.9" cy="276.0" r="5.2" fill="#6E737D" stroke="#FFFFFF" stroke-width="1.5"><title>baseline/slop_control: ELO -853.9 [-910.9, -766.8], W/L/T 0.0/70.0/0</title></circle>
+<text x="504" y="280.5" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">-853.9</text>
+<text x="562" y="280.5" fill="#555962" font-size="11" font-family="ui-monospace,Menlo,monospace">[-911, -767]</text>
+</g>
+</svg></div></article><article class="panel-card"><header class="card-head"><div class="card-kicker">FIG. 02</div><h2>Head-to-Head Pairwise Win Matrix — Technical Prose</h2><p class="card-note">Row model win share vs. column model; order-flipped pairs resolve to ties (0.5 each) and are counted in flip rate above.</p></header><div class="svg-frame"><svg class="chart-svg matrix-svg" viewBox="0 0 528 432" role="img" aria-label="Head-to-head pairwise win-rate matrix for Technical Prose">
+<title>Head-to-Head Win-Rate Matrix (Technical Prose)</title>
+<rect x="0" y="0" width="528" height="432" fill="#FFFFFF"/>
+<text x="8" y="22" fill="#555962" font-size="10" letter-spacing="0.05em" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">ROW VS COL</text>
+<text x="8" y="36" fill="#7A7E87" font-size="9.5" font-family="ui-monospace,Menlo,monospace">win % (n)</text>
+<text x="182.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-carbon</title></text>
+<text x="242.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_min..<title>baseline/craft_minimal</title></text>
+<text x="302.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_aut..<title>baseline/craft_authored</title></text>
+<text x="362.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4..<title>antigravity/gemini-4-neon</title></text>
+<text x="422.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderlin..<title>baseline/borderline_decoy</title></text>
+<text x="482.0" y="40" text-anchor="middle" fill="#16181D" font-size="10.5" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_cont..<title>baseline/slop_control</title></text>
+<text x="142" y="88.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-carbon<title>antigravity/gemini-4-carbon</title></text>
+<rect x="153" y="55" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-carbon: n/a</title></rect>
+<text x="182.0" y="88.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="213" y="55" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_minimal: 50.0% (14 matches)</title></rect>
+<text x="242.0" y="83.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">50%</text>
+<text x="242.0" y="97.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="273" y="55" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/craft_authored: 53.6% (14 matches)</title></rect>
+<text x="302.0" y="83.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">54%</text>
+<text x="302.0" y="97.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="333" y="55" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs antigravity/gemini-4-neon: 60.7% (14 matches)</title></rect>
+<text x="362.0" y="83.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">61%</text>
+<text x="362.0" y="97.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="393" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/borderline_decoy: 100.0% (14 matches)</title></rect>
+<text x="422.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="453" y="55" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-carbon vs baseline/slop_control: 100.0% (14 matches)</title></rect>
+<text x="482.0" y="83.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="97.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<text x="142" y="148.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_minimal<title>baseline/craft_minimal</title></text>
+<rect x="153" y="115" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-carbon: 50.0% (14 matches)</title></rect>
+<text x="182.0" y="143.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">50%</text>
+<text x="182.0" y="157.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="213" y="115" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_minimal: n/a</title></rect>
+<text x="242.0" y="148.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="273" y="115" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/craft_authored: 53.6% (14 matches)</title></rect>
+<text x="302.0" y="143.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">54%</text>
+<text x="302.0" y="157.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="333" y="115" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs antigravity/gemini-4-neon: 60.7% (14 matches)</title></rect>
+<text x="362.0" y="143.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">61%</text>
+<text x="362.0" y="157.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="393" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/borderline_decoy: 100.0% (14 matches)</title></rect>
+<text x="422.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="453" y="115" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_minimal vs baseline/slop_control: 100.0% (14 matches)</title></rect>
+<text x="482.0" y="143.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="157.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<text x="142" y="208.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">craft_authored<title>baseline/craft_authored</title></text>
+<rect x="153" y="175" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-carbon: 46.4% (14 matches)</title></rect>
+<text x="182.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">46%</text>
+<text x="182.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="213" y="175" width="58" height="58" fill="#F3F1EA" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_minimal: 46.4% (14 matches)</title></rect>
+<text x="242.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">46%</text>
+<text x="242.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="273" y="175" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/craft_authored: n/a</title></rect>
+<text x="302.0" y="208.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="333" y="175" width="58" height="58" fill="#CBDCE8" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs antigravity/gemini-4-neon: 57.1% (14 matches)</title></rect>
+<text x="362.0" y="203.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">57%</text>
+<text x="362.0" y="217.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="393" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/borderline_decoy: 100.0% (14 matches)</title></rect>
+<text x="422.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="453" y="175" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/craft_authored vs baseline/slop_control: 100.0% (14 matches)</title></rect>
+<text x="482.0" y="203.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="217.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<text x="142" y="268.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">gemini-4-neon<title>antigravity/gemini-4-neon</title></text>
+<rect x="153" y="235" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-carbon: 39.3% (14 matches)</title></rect>
+<text x="182.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">39%</text>
+<text x="182.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="213" y="235" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_minimal: 39.3% (14 matches)</title></rect>
+<text x="242.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">39%</text>
+<text x="242.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="273" y="235" width="58" height="58" fill="#F3DCD7" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/craft_authored: 42.9% (14 matches)</title></rect>
+<text x="302.0" y="263.0" text-anchor="middle" fill="#16181D" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">43%</text>
+<text x="302.0" y="277.0" text-anchor="middle" fill="#16181D" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="333" y="235" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs antigravity/gemini-4-neon: n/a</title></rect>
+<text x="362.0" y="268.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="393" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/borderline_decoy: 100.0% (14 matches)</title></rect>
+<text x="422.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="422.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="453" y="235" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>antigravity/gemini-4-neon vs baseline/slop_control: 100.0% (14 matches)</title></rect>
+<text x="482.0" y="263.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="277.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<text x="142" y="328.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">borderline_decoy<title>baseline/borderline_decoy</title></text>
+<rect x="153" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-carbon: 0.0% (14 matches)</title></rect>
+<text x="182.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="213" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_minimal: 0.0% (14 matches)</title></rect>
+<text x="242.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="273" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/craft_authored: 0.0% (14 matches)</title></rect>
+<text x="302.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="333" y="295" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs antigravity/gemini-4-neon: 0.0% (14 matches)</title></rect>
+<text x="362.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="393" y="295" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/borderline_decoy: n/a</title></rect>
+<text x="422.0" y="328.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+<rect x="453" y="295" width="58" height="58" fill="#234C6B" stroke="#D6D3CA" stroke-width="1"><title>baseline/borderline_decoy vs baseline/slop_control: 100.0% (14 matches)</title></rect>
+<text x="482.0" y="323.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">100%</text>
+<text x="482.0" y="337.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<text x="142" y="388.0" text-anchor="end" fill="#16181D" font-size="11" font-weight="600" font-family="Helvetica Neue,Helvetica,Arial,sans-serif">slop_control<title>baseline/slop_control</title></text>
+<rect x="153" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-carbon: 0.0% (14 matches)</title></rect>
+<text x="182.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="182.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="213" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_minimal: 0.0% (14 matches)</title></rect>
+<text x="242.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="242.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="273" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/craft_authored: 0.0% (14 matches)</title></rect>
+<text x="302.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="302.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="333" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs antigravity/gemini-4-neon: 0.0% (14 matches)</title></rect>
+<text x="362.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="362.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="393" y="355" width="58" height="58" fill="#C63A2B" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/borderline_decoy: 0.0% (14 matches)</title></rect>
+<text x="422.0" y="383.0" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="700" font-family="ui-monospace,Menlo,monospace">0%</text>
+<text x="422.0" y="397.0" text-anchor="middle" fill="#FFFFFF" font-size="9.5" opacity="0.88" font-family="ui-monospace,Menlo,monospace">n=14</text>
+<rect x="453" y="355" width="58" height="58" fill="#ECEAE3" stroke="#D6D3CA" stroke-width="1"><title>baseline/slop_control vs baseline/slop_control: n/a</title></rect>
+<text x="482.0" y="388.0" text-anchor="middle" fill="#7A7E87" font-size="12" font-family="ui-monospace,Menlo,monospace">--</text>
+</svg></div></article></div><article class="panel-card table-card"><header class="card-head"><div class="card-kicker">TBL. 03</div><h2>Deterministic Telemetry &amp; Rubric Breakdown — Technical Prose</h2><p class="card-note">Lower Prose Slop and DOM Slop indices indicate cleaner craft; rubric dimensions follow the 0-4 contract scale. Click column headers to sort.</p></header>
+    <div class="table-scroll">
+      <table class="telemetry-table" data-sortable-table="true">
+        <thead>
+          <tr>
+            <th><button type="button" class="sort-btn" data-sort-key="model" data-sort-type="str">Model</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="elo" data-sort-type="num">ELO (95% CI)</button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="slop" data-sort-type="num">Prose Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="dom" data-sort-type="num">DOM Slop<br><span class="th-sub">0-100</span></button></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="rubric" data-sort-type="num">Rubric<br><span class="th-sub">0-100</span></button></th>
+            <th class="num">Signal<br><span class="th-sub">0-4</span></th><th class="num">Cadence<br><span class="th-sub">0-4</span></th><th class="num">Restraint<br><span class="th-sub">0-4</span></th><th class="num">Grounding<br><span class="th-sub">0-4</span></th>
+            <th class="num"><button type="button" class="sort-btn" data-sort-key="del" data-sort-type="num">Avg Del.<br><span class="th-sub">count</span></button></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="model-row" data-model="antigravity/gemini-4-carbon" data-sort-model="antigravity/gemini-4-carbon" data-sort-elo="2330.80" data-sort-slop="0.00" data-sort-dom="999" data-sort-rubric="100.00" data-sort-del="0.00"><td class="model-cell"><code>antigravity/gemini-4-carbon</code></td><td class="num"><strong>2330.8</strong> <span class="ci-cell">[2300, 2361]</span></td><td class="num">0.0</td><td class="num">--</td><td class="num">100.0</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="baseline/craft_minimal" data-sort-model="baseline/craft_minimal" data-sort-elo="2330.80" data-sort-slop="0.00" data-sort-dom="999" data-sort-rubric="100.00" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_minimal</code></td><td class="num"><strong>2330.8</strong> <span class="ci-cell">[2301, 2361]</span></td><td class="num">0.0</td><td class="num">--</td><td class="num">100.0</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="baseline/craft_authored" data-sort-model="baseline/craft_authored" data-sort-elo="2305.70" data-sort-slop="0.00" data-sort-dom="999" data-sort-rubric="98.93" data-sort-del="0.00"><td class="model-cell"><code>baseline/craft_authored</code></td><td class="num"><strong>2305.7</strong> <span class="ci-cell">[2274, 2335]</span></td><td class="num">0.0</td><td class="num">--</td><td class="num">98.9</td><td class="num">4.00</td><td class="num">3.86</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="antigravity/gemini-4-neon" data-sort-model="antigravity/gemini-4-neon" data-sort-elo="2255.40" data-sort-slop="0.43" data-sort-dom="999" data-sort-rubric="97.86" data-sort-del="0.00"><td class="model-cell"><code>antigravity/gemini-4-neon</code></td><td class="num"><strong>2255.4</strong> <span class="ci-cell">[2218, 2290]</span></td><td class="num">0.4</td><td class="num">--</td><td class="num">97.9</td><td class="num">4.00</td><td class="num">3.71</td><td class="num">4.00</td><td class="num">4.00</td><td class="num">0.00</td></tr><tr class="model-row" data-model="baseline/borderline_decoy" data-sort-model="baseline/borderline_decoy" data-sort-elo="631.30" data-sort-slop="20.83" data-sort-dom="999" data-sort-rubric="83.21" data-sort-del="1.57"><td class="model-cell"><code>baseline/borderline_decoy</code></td><td class="num"><strong>631.3</strong> <span class="ci-cell">[600, 661]</span></td><td class="num">20.8</td><td class="num">--</td><td class="num">83.2</td><td class="num">4.00</td><td class="num">2.71</td><td class="num">2.57</td><td class="num">4.00</td><td class="num">1.57</td></tr><tr class="model-row" data-model="baseline/slop_control" data-sort-model="baseline/slop_control" data-sort-elo="-853.90" data-sort-slop="98.09" data-sort-dom="999" data-sort-rubric="47.32" data-sort-del="12.86"><td class="model-cell"><code>baseline/slop_control</code></td><td class="num"><strong>-853.9</strong> <span class="ci-cell">[-911, -767]</span></td><td class="num">98.1</td><td class="num">--</td><td class="num">47.3</td><td class="num">4.00</td><td class="num">0.14</td><td class="num">0.00</td><td class="num">3.00</td><td class="num">12.86</td></tr>
+        </tbody>
+      </table>
+    </div>
+    </article></section>
+    <footer class="report-foot">
+      <span>Protocol: screenshots-only UI judge + A/B &amp; B/A swap</span>
+      <span>Bootstrap: 1,000 resamples (seed 42) | Offline self-contained HTML</span>
+    </footer>
+  </main>
+  <script>
+    (function () {
+      var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-track-btn]"));
+      var panels = Array.prototype.slice.call(document.querySelectorAll("[data-track-panel]"));
+
+      function setTrack(trackKey) {
+        buttons.forEach(function (btn) {
+          var active = btn.getAttribute("data-track-btn") === trackKey;
+          btn.classList.toggle("tab-active", active);
+          btn.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        panels.forEach(function (panel) {
+          var match = panel.getAttribute("data-track-panel") === trackKey;
+          if (match) {
+            panel.removeAttribute("hidden");
+          } else {
+            panel.setAttribute("hidden", "");
+          }
+        });
+      }
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setTrack(btn.getAttribute("data-track-btn"));
+        });
+      });
+
+      var tables = Array.prototype.slice.call(document.querySelectorAll('[data-sortable-table="true"]'));
+      tables.forEach(function (table) {
+        var tbody = table.querySelector("tbody");
+        var sortBtns = Array.prototype.slice.call(table.querySelectorAll(".sort-btn"));
+        sortBtns.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var key = btn.getAttribute("data-sort-key");
+            var kind = btn.getAttribute("data-sort-type");
+            var prev = btn.getAttribute("data-dir");
+            var nextDir = prev === "desc" ? "asc" : "desc";
+            sortBtns.forEach(function (b) { b.removeAttribute("data-dir"); });
+            btn.setAttribute("data-dir", nextDir);
+
+            var rows = Array.prototype.slice.call(tbody.querySelectorAll("tr"));
+            rows.sort(function (a, b) {
+              var av = a.getAttribute("data-sort-" + key) || "";
+              var bv = b.getAttribute("data-sort-" + key) || "";
+              var cmp = kind === "num" ? (parseFloat(av) - parseFloat(bv)) : av.localeCompare(bv);
+              return nextDir === "asc" ? cmp : -cmp;
+            });
+            rows.forEach(function (r) { tbody.appendChild(r); });
+          });
+        });
+
+        tbody.addEventListener("click", function (ev) {
+          var row = ev.target && ev.target.closest ? ev.target.closest("tr.model-row") : null;
+          if (!row) return;
+          var wasSelected = row.classList.contains("row-selected");
+          Array.prototype.slice.call(tbody.querySelectorAll("tr.row-selected")).forEach(function (el) {
+            el.classList.remove("row-selected");
+          });
+          if (!wasSelected) {
+            row.classList.add("row-selected");
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

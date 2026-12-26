@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Allocation Debugger — $40,000 Unspent Review</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --surface: #ffffff;
+    --surface-muted: #f0ede6;
+    --border: #dcd7cc;
+    --border-strong: #bfb8aa;
+    --ink: #171a1f;
+    --ink-secondary: #4e5561;
+    --ink-muted: #6b7280;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --emerald: #0f6a4b;
+    --emerald-soft: #ecfdf5;
+    --emerald-border: #a7f3d0;
+    --amber: #9a4a06;
+    --amber-bg: #fffbeb;
+    --amber-border: #f59e0b;
+    --crimson: #b91c1c;
+    --crimson-soft: #fef2f2;
+    --crimson-border: #fecaca;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 1px 2px rgba(23, 26, 31, 0.05);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Header */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+
+  .topbar-inner {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Segmented view toggle */
+  .view-toggle {
+    display: inline-flex;
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .view-toggle button {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .view-toggle button:hover {
+    color: var(--ink);
+  }
+
+  .view-toggle button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .view-toggle .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .dot-raw { background: var(--ink-muted); }
+  .dot-lag { background: var(--emerald); }
+
+  .pool-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .pool-pill.ok {
+    border-color: var(--emerald-border);
+    background: var(--emerald-soft);
+    color: var(--emerald);
+  }
+
+  .pool-pill.warn {
+    border-color: var(--crimson-border);
+    background: var(--crimson-soft);
+    color: var(--crimson);
+  }
+
+  /* Main layout */
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 20px 24px 40px;
+  }
+
+  .mode-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 13.5px;
+  }
+
+  .mode-banner.is-raw {
+    background: var(--amber-bg);
+    border-color: #f3d082;
+    color: #5c2d06;
+  }
+
+  .mode-banner.is-lag {
+    background: var(--emerald-soft);
+    border-color: var(--emerald-border);
+    color: #0b4c36;
+  }
+
+  .mode-banner strong {
+    font-weight: 700;
+  }
+
+  .mode-banner-action {
+    flex-shrink: 0;
+    border: 1px solid currentColor;
+    background: rgba(255, 255, 255, 0.72);
+    color: inherit;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mode-banner-action:hover {
+    background: #ffffff;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* Left column: Campaigns & comparison */
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .preset-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-right: 2px;
+  }
+
+  .btn-chip {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+
+  .btn-chip:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
+    background: #faf9f6;
+  }
+
+  .btn-chip.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .autobalance-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .autobalance-label input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  /* Campaign card */
+  .campaign-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .campaign-card.highlight-lag {
+    border-left: 4px solid var(--amber-border);
+  }
+
+  .campaign-card.highlight-sat {
+    border-left: 4px solid var(--crimson);
+  }
+
+  .campaign-card.highlight-steady {
+    border-left: 4px solid var(--emerald);
+  }
+
+  .camp-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .camp-id {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .camp-name-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .camp-name {
+    font-size: 16px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    letter-spacing: -0.02em;
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .tag-warn {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid #fcd34d;
+  }
+
+  .tag-danger {
+    background: var(--crimson-soft);
+    color: var(--crimson);
+    border: 1px solid var(--crimson-border);
+  }
+
+  .tag-ok {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border: 1px solid var(--emerald-border);
+  }
+
+  .camp-sub {
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .roas-block {
+    text-align: right;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+  }
+
+  .roas-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+  }
+
+  .roas-value {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .roas-delta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+
+  .roas-delta.up { color: var(--emerald); }
+  .roas-delta.down { color: var(--crimson); }
+
+  /* Metrics strip inside card */
+  .camp-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border-radius: var(--radius-sm);
+    border: 1px solid #e7e3da;
+  }
+
+  .metric-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .metric-k {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .metric-v {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .settle-track {
+    height: 6px;
+    width: 100%;
+    background: #dedad0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+
+  .settle-fill {
+    height: 100%;
+    border-radius: 999px;
+  }
+
+  .settle-fill.high { background: var(--emerald); }
+  .settle-fill.low {
+    background: repeating-linear-gradient(
+      45deg,
+      #d97706,
+      #d97706 6px,
+      #f59e0b 6px,
+      #f59e0b 12px
+    );
+  }
+
+  /* Allocation control row */
+  .alloc-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+  }
+
+  .slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .slider-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 2px 0;
+  }
+
+  .alloc-input-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nudge-btn {
+    width: 28px;
+    height: 34px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nudge-btn:hover {
+    background: var(--surface-muted);
+    border-color: var(--border-strong);
+  }
+
+  .dollar-box {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 0 8px;
+    height: 34px;
+  }
+
+  .dollar-box:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.16);
+  }
+
+  .dollar-prefix {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin-right: 3px;
+  }
+
+  .dollar-input {
+    width: 72px;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: right;
+  }
+
+  .camp-note {
+    font-size: 12.5px;
+    padding: 8px 11px;
+    border-radius: 6px;
+    background: var(--surface-muted);
+    color: var(--ink-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .camp-note.caution {
+    background: #fef7e6;
+    color: #7c3804;
+    border: 1px solid #f7d996;
+  }
+
+  .camp-note.danger {
+    background: var(--crimson-soft);
+    color: #881313;
+    border: 1px solid var(--crimson-border);
+  }
+
+  /* Comparison Panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+  }
+
+  .panel-title {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bar-group {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .bar-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .bar-track {
+    height: 10px;
+    background: var(--surface-muted);
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+
+  .bar-fill-raw { background: #64748b; }
+  .bar-fill-lag { background: var(--emerald); }
+
+  /* Right column: Commit Decision Panel */
+  .decision-panel {
+    position: sticky;
+    top: 84px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .kpi-box {
+    padding: 11px 12px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid #e7e3da;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+  }
+
+  .kpi-val {
+    font-size: 20px;
+    font-weight: 800;
+    margin-top: 2px;
+    letter-spacing: -0.02em;
+  }
+
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    margin-top: 2px;
+  }
+
+  .alloc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+
+  .alloc-table th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .alloc-table th:last-child,
+  .alloc-table td:last-child {
+    text-align: right;
+  }
+
+  .alloc-table td {
+    padding: 8px 0;
+    border-bottom: 1px solid #efeae0;
+  }
+
+  .alloc-table tr.total-row td {
+    border-bottom: none;
+    border-top: 2px solid var(--border-strong);
+    padding-top: 10px;
+    font-weight: 800;
+  }
+
+  .balance-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--crimson-soft);
+    border: 1px solid var(--crimson-border);
+    color: var(--crimson);
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 14px;
+  }
+
+  .balance-alert button {
+    border: 1px solid var(--crimson);
+    background: #ffffff;
+    color: var(--crimson);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Uncertainty Warning Box */
+  .uncertainty-box {
+    background: var(--amber-bg);
+    border: 1px solid #f0b949;
+    border-left: 4px solid var(--amber-border);
+    border-radius: 8px;
+    padding: 13px 14px;
+    margin-bottom: 14px;
+  }
+
+  .uncertainty-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .uncertainty-list {
+    margin: 0;
+    padding-left: 17px;
+    font-size: 12.5px;
+    color: #5b2e07;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .ack-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 12.5px;
+    color: var(--ink);
+    margin-bottom: 14px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ack-row input {
+    margin-top: 2px;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .commit-btn {
+    width: 100%;
+    padding: 12px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+  }
+
+  .commit-btn:hover:not(:disabled) {
+    background: #2b313c;
+  }
+
+  .commit-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Commit receipt */
+  .receipt {
+    border: 1px solid var(--emerald-border);
+    background: var(--emerald-soft);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .receipt.visible {
+    display: flex;
+  }
+
+  .receipt-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: var(--emerald);
+    font-weight: 800;
+    font-size: 14px;
+  }
+
+  .receipt-meta {
+    font-size: 12px;
+    color: #0b4c36;
+  }
+
+  .receipt-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn-secondary {
+    border: 1px solid var(--emerald-border);
+    background: #ffffff;
+    color: var(--emerald);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  .btn-secondary:hover {
+    background: #f0fdf4;
+  }
+
+  @media (max-width: 980px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+    .decision-panel {
+      position: static;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .topbar-inner {
+      padding: 12px 14px;
+    }
+    .container {
+      padding: 14px 14px 32px;
+    }
+    h1 {
+      font-size: 17px;
+    }
+    .view-toggle {
+      width: 100%;
+    }
+    .view-toggle button {
+      flex: 1;
+      justify-content: center;
+      padding: 7px 8px;
+      font-size: 12px;
+    }
+    .campaign-card {
+      padding: 14px;
+    }
+    .camp-metrics {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .alloc-row {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .alloc-input-group {
+      justify-content: flex-end;
+    }
+    .mode-banner {
+      flex-direction: column;
+    }
+    .summary-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="title-group">
+      <span class="eyebrow">Agency Mid-Flight Budget Review</span>
+      <h1>$40,000 Unspent Reallocation Debugger</h1>
+    </div>
+
+    <div class="controls-bar">
+      <div class="view-toggle" role="group" aria-label="Attribution view mode">
+        <button id="btnRaw" type="button" aria-pressed="true">
+          <span class="dot dot-raw"></span>Raw Reported
+        </button>
+        <button id="btnLag" type="button" aria-pressed="false">
+          <span class="dot dot-lag"></span>Lag-Adjusted (6d)
+        </button>
+      </div>
+      <div id="poolPill" class="pool-pill ok num" aria-live="polite">
+        Allocated: $40,000 / $40,000
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="modeBanner" class="mode-banner is-raw" role="status">
+    <div>
+      <strong>Viewing Raw Reported ROAS:</strong> <code>Display-APAC</code> appears weakest at <strong>1.7x</strong>, but only <strong>41%</strong> of its conversions have settled (6-day fulfillment lag). Meanwhile <code>Search-US</code> marginal CPA is rising <strong>+28%</strong>.
+    </div>
+    <button id="bannerSwitchBtn" type="button" class="mode-banner-action">Switch to Lag-Adjusted →</button>
+  </div>
+
+  <div class="workspace">
+    <!-- Left column: Campaigns -->
+    <section class="stack" aria-label="Campaign allocations">
+      <div class="toolbar-row">
+        <div class="preset-group">
+          <span class="preset-label">Presets:</span>
+          <button type="button" class="btn-chip active" data-preset="naive">Naive Raw Split</button>
+          <button type="button" class="btn-chip" data-preset="lag_opt">Lag-Adjusted Balanced</button>
+          <button type="button" class="btn-chip" data-preset="equal">Equal Split</button>
+        </div>
+
+        <label class="autobalance-label">
+          <input id="autoBalanceChk" type="checkbox" checked>
+          Auto-balance sliders to $40,000
+        </label>
+      </div>
+
+      <div id="campaignsList" class="stack"></div>
+
+      <!-- Projected Yield Comparison -->
+      <section class="panel" aria-label="Raw versus lag-adjusted projected return">
+        <h2 class="panel-title">
+          <span>Projected Incremental Return on $40,000 Pool</span>
+          <span class="mono" style="font-size:12px;color:var(--ink-muted);" id="compareSub">Current draft</span>
+        </h2>
+        <div class="bar-group">
+          <div class="bar-item">
+            <div class="bar-head">
+              <span>Under Raw Reported ROAS (ignores 6d lag &amp; CPA decay)</span>
+              <span class="mono" id="rawRevLabel">$0 (0.00x)</span>
+            </div>
+            <div class="bar-track">
+              <div id="rawRevBar" class="bar-fill bar-fill-raw" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="bar-item">
+            <div class="bar-head">
+              <span>Under Lag-Adjusted Settled Model (incl. Search +28% CPA decay)</span>
+              <span class="mono" id="lagRevLabel">$0 (0.00x)</span>
+            </div>
+            <div class="bar-track">
+              <div id="lagRevBar" class="bar-fill bar-fill-lag" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Right column: Decision & Commit -->
+    <aside class="decision-panel" aria-label="Allocation summary and commit">
+      <div class="panel">
+        <h2 class="panel-title">
+          <span>Reallocation Plan Summary</span>
+          <span class="tag tag-ok" id="activeModelTag">Raw View</span>
+        </h2>
+
+        <div class="summary-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Expected Revenue</div>
+            <div class="kpi-val num" id="kpiRevenue">$0</div>
+            <div class="kpi-sub num" id="kpiRange">Settlement band: —</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Blended ROAS</div>
+            <div class="kpi-val num" id="kpiRoas">0.00x</div>
+            <div class="kpi-sub" id="kpiRoasSub">On $40,000 incremental</div>
+          </div>
+        </div>
+
+        <table class="alloc-table">
+          <thead>
+            <tr>
+              <th>Campaign</th>
+              <th>Share</th>
+              <th>Allocation</th>
+            </tr>
+          </thead>
+          <tbody id="summaryRows"></tbody>
+        </table>
+
+        <div id="balanceAlert" class="balance-alert" style="display:none;">
+          <span id="balanceAlertText">Off by $0</span>
+          <button id="snapBtn" type="button">Fix to $40,000</button>
+        </div>
+
+        <div class="uncertainty-box" role="region" aria-label="Uncertainty warning">
+          <h3 class="uncertainty-title">⚠ Attribution &amp; Saturation Uncertainty</h3>
+          <ul class="uncertainty-list" id="uncertaintyList"></ul>
+        </div>
+
+        <label class="ack-row">
+          <input id="ackChk" type="checkbox">
+          <span>I acknowledge the <strong>6-day settlement lag</strong> on <code>Display-APAC</code> (59% unsettled) and marginal CPA saturation on <code>Search-US</code>.</span>
+        </label>
+
+        <button id="commitBtn" type="button" class="commit-btn" disabled>
+          Commit $40,000 Allocation Plan
+        </button>
+      </div>
+
+      <div id="receiptBox" class="receipt" role="status" aria-live="polite">
+        <div class="receipt-head">
+          <span>✓ Allocation Plan Committed</span>
+          <span class="mono" id="receiptTime"></span>
+        </div>
+        <div class="receipt-meta" id="receiptSummary"></div>
+        <div class="receipt-actions">
+          <button id="copyPlanBtn" type="button" class="btn-secondary">Copy Plan JSON</button>
+          <button id="editPlanBtn" type="button" class="btn-secondary">Revise Plan</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const TOTAL_POOL = 40000;
+
+  const CAMPAIGNS = [
+    {
+      id: "search_us",
+      name: "Search-US",
+      region: "Paid Search · North America",
+      spent: 18000,
+      rawRoas: 4.1,
+      settledPct: 98,
+      baseLagRoas: 4.18,
+      // Marginal CPA rising +28% degrades marginal ROAS as incremental spend scales up
+      marginalCpaDelta: "+28%",
+      lagNote: "98% settled, but marginal CPA is up +28%. Incremental dollars above $12k face steep saturation.",
+      highlightClass: "highlight-sat",
+      badgeText: "Marginal CPA +28%",
+      badgeClass: "tag-danger",
+      uncertaintyHalfWidth: 0.08
+    },
+    {
+      id: "social_eu",
+      name: "PaidSocial-EU",
+      region: "Paid Social · Europe",
+      spent: 15000,
+      rawRoas: 2.9,
+      settledPct: 95,
+      baseLagRoas: 3.05,
+      marginalCpaDelta: "+4%",
+      lagNote: "95% settled with stable conversion velocity. Reliable mid-funnel floor with low variance.",
+      highlightClass: "highlight-steady",
+      badgeText: "95% Settled · Steady",
+      badgeClass: "tag-ok",
+      uncertaintyHalfWidth: 0.12
+    },
+    {
+      id: "display_apac",
+      name: "Display-APAC",
+      region: "Programmatic Display · APAC",
+      spent: 12000,
+      rawRoas: 1.7,
+      settledPct: 41,
+      baseLagRoas: 3.8,
+      marginalCpaDelta: "-6%",
+      lagNote: "Only 41% settled due to 6-day fulfillment lag. Projected 3.8x settled ROAS carries ±0.45x variance until Day +6.",
+      highlightClass: "highlight-lag",
+      badgeText: "41% Settled · 6d Lag",
+      badgeClass: "tag-warn",
+      uncertaintyHalfWidth: 0.45
+    }
+  ];
+
+  const PRESETS = {
+    naive: { search_us: 23000, social_eu: 13000, display_apac: 4000 },
+    lag_opt: { search_us: 11000, social_eu: 12000, display_apac: 17000 },
+    equal: { search_us: 13500, social_eu: 13500, display_apac: 13000 }
+  };
+
+  let state = {
+    viewMode: "raw", // "raw" | "lag"
+    autoBalance: true,
+    alloc: { ...PRESETS.naive },
+    committed: null
+  };
+
+  // Marginal ROAS curve under lag-adjusted model:
+  // Search-US starts near 3.65x marginal (already +28% CPA) and decays as allocation climbs past $10k
+  function getEffectiveRoas(c, allocDollars, mode) {
+    if (mode === "raw") {
+      return c.rawRoas;
+    }
+    if (c.id === "search_us") {
+      const over = Math.max(0, allocDollars - 8000) / 10000;
+      return Math.max(2.35, 3.62 - over * 0.44);
+    }
+    if (c.id === "social_eu") {
+      const over = Math.max(0, allocDollars - 14000) / 10000;
+      return Math.max(2.65, c.baseLagRoas - over * 0.14);
+    }
+    // Display-APAC: projected 3.8x settled ROAS, mild scale decay above $18k
+    const over = Math.max(0, allocDollars - 18000) / 10000;
+    return Math.max(3.25, c.baseLagRoas - over * 0.18);
+  }
+
+  function fmtCurrency(n) {
+    return "$" + Math.round(n).toLocaleString("en-US");
+  }
+
+  function fmtRoas(r) {
+    return r.toFixed(2) + "x";
+  }
+
+  function totalAllocated() {
+    return CAMPAIGNS.reduce((sum, c) => sum + (state.alloc[c.id] || 0), 0);
+  }
+
+  function setAllocation(targetId, rawVal, useAutoBalance) {
+    const val = Math.max(0, Math.min(TOTAL_POOL, Math.round(rawVal / 500) * 500));
+    const prev = state.alloc[targetId];
+    state.alloc[targetId] = val;
+
+    if (useAutoBalance) {
+      let delta = val - prev;
+      const others = CAMPAIGNS.filter(c => c.id !== targetId);
+      let remaining = delta;
+      // Distribute opposite delta proportionally across the other two campaigns in $500 steps
+      for (let pass = 0; pass < 3 && remaining !== 0; pass++) {
+        const eligible = others.filter(c => remaining > 0 ? state.alloc[c.id] > 0 : state.alloc[c.id] < TOTAL_POOL);
+        if (!eligible.length) break;
+        const stepUnit = remaining > 0 ? -500 : 500;
+        let idx = 0;
+        while (remaining !== 0) {
+          const c = eligible[idx % eligible.length];
+          const next = state.alloc[c.id] + stepUnit;
+          if (next >= 0 && next <= TOTAL_POOL) {
+            state.alloc[c.id] = next;
+            remaining += stepUnit;
+          } else {
+            break;
+          }
+          idx++;
+          if (idx > 200) break;
+        }
+      }
+      // Final exact-sum guard
+      const diff = TOTAL_POOL - totalAllocated();
+      if (diff !== 0) {
+        const fallback = others[0];
+        state.alloc[fallback.id] = Math.max(0, Math.min(TOTAL_POOL, state.alloc[fallback.id] + diff));
+      }
+    }
+
+    state.committed = null;
+    updatePresetChips();
+    render();
+  }
+
+  function setDirectNumeric(targetId, rawVal) {
+    const parsed = Number(rawVal);
+    if (Number.isNaN(parsed)) return;
+    const clamped = Math.max(0, Math.min(TOTAL_POOL, Math.round(parsed)));
+    state.alloc[targetId] = clamped;
+    state.committed = null;
+    updatePresetChips();
+    render();
+  }
+
+  function snapToPool() {
+    const current = totalAllocated();
+    const diff = TOTAL_POOL - current;
+    if (diff === 0) return;
+    // Apply difference to PaidSocial-EU or largest room
+    const sorted = [...CAMPAIGNS].sort((a, b) => diff > 0 ? (TOTAL_POOL - state.alloc[b.id]) - (TOTAL_POOL - state.alloc[a.id]) : state.alloc[b.id] - state.alloc[a.id]);
+    let rem = diff;
+    for (const c of sorted) {
+      if (rem === 0) break;
+      const room = rem > 0 ? TOTAL_POOL - state.alloc[c.id] : -state.alloc[c.id];
+      const delta = rem > 0 ? Math.min(rem, room) : Math.max(rem, room);
+      state.alloc[c.id] += delta;
+      rem -= delta;
+    }
+    render();
+  }
+
+  function updatePresetChips() {
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+      const p = PRESETS[btn.dataset.preset];
+      const match = CAMPAIGNS.every(c => state.alloc[c.id] === p[c.id]);
+      btn.classList.toggle("active", match);
+    });
+  }
+
+  // Build static card shells once so range inputs retain smooth focus/drag
+  function buildCards() {
+    const list = document.getElementById("campaignsList");
+    list.innerHTML = "";
+    CAMPAIGNS.forEach(c => {
+      const card = document.createElement("article");
+      card.className = "campaign-card " + c.highlightClass;
+      card.dataset.id = c.id;
+      card.innerHTML = `
+        <div class="camp-head">
+          <div class="camp-id">
+            <div class="camp-name-row">
+              <span class="camp-name">${c.name}</span>
+              <span class="tag ${c.badgeClass}">${c.badgeText}</span>
+            </div>
+            <div class="camp-sub">${c.region} · Spent to date: <strong class="mono">${fmtCurrency(c.spent)}</strong></div>
+          </div>
+          <div class="roas-block">
+            <span class="roas-label" id="roasLabel_${c.id}">Raw ROAS</span>
+            <span class="roas-value num" id="roasVal_${c.id}"></span>
+            <span class="roas-delta num" id="roasDelta_${c.id}"></span>
+          </div>
+        </div>
+
+        <div class="camp-metrics">
+          <div class="metric-cell">
+            <span class="metric-k">Conversion Settlement</span>
+            <span class="metric-v num">${c.settledPct}% settled</span>
+            <div class="settle-track">
+              <div class="settle-fill ${c.settledPct >= 90 ? "high" : "low"}" style="width:${c.settledPct}%"></div>
+            </div>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-k">Marginal CPA Trend</span>
+            <span class="metric-v mono">${c.marginalCpaDelta}</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-k">Est. Return on Alloc</span>
+            <span class="metric-v mono" id="estRev_${c.id}">$0</span>
+          </div>
+        </div>
+
+        <div class="alloc-row">
+          <div class="slider-wrap">
+            <div class="slider-meta">
+              <span>Incremental Budget Share: <strong class="mono" id="sharePct_${c.id}">0%</strong></span>
+              <span class="mono" id="postSpend_${c.id}">Total spend: $0</span>
+            </div>
+            <input type="range" id="slider_${c.id}" min="0" max="${TOTAL_POOL}" step="500" aria-label="Allocate budget to ${c.name}">
+          </div>
+          <div class="alloc-input-group">
+            <button type="button" class="nudge-btn" data-nudge="-1000" data-target="${c.id}" aria-label="Decrease ${c.name} by $1,000">−</button>
+            <div class="dollar-box">
+              <span class="dollar-prefix">$</span>
+              <input type="number" class="dollar-input" id="num_${c.id}" min="0" max="${TOTAL_POOL}" step="500" aria-label="Dollar amount for ${c.name}">
+            </div>
+            <button type="button" class="nudge-btn" data-nudge="1000" data-target="${c.id}" aria-label="Increase ${c.name} by $1,000">+</button>
+          </div>
+        </div>
+
+        <div class="camp-note" id="note_${c.id}"></div>
+      `;
+      list.appendChild(card);
+
+      const slider = card.querySelector("#slider_" + c.id);
+      const numInput = card.querySelector("#num_" + c.id);
+
+      slider.addEventListener("input", e => {
+        setAllocation(c.id, Number(e.target.value), state.autoBalance);
+      });
+
+      numInput.addEventListener("change", e => {
+        setDirectNumeric(c.id, e.target.value);
+      });
+
+      card.querySelectorAll(".nudge-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const delta = Number(btn.dataset.nudge);
+          setAllocation(c.id, state.alloc[c.id] + delta, state.autoBalance);
+        });
+      });
+    });
+  }
+
+  function render() {
+    const isLag = state.viewMode === "lag";
+    const total = totalAllocated();
+    const isBalanced = total === TOTAL_POOL;
+
+    // Header controls
+    document.getElementById("btnRaw").setAttribute("aria-pressed", String(!isLag));
+    document.getElementById("btnLag").setAttribute("aria-pressed", String(isLag));
+
+    const pill = document.getElementById("poolPill");
+    if (isBalanced) {
+      pill.className = "pool-pill ok num";
+      pill.textContent = `Allocated: ${fmtCurrency(total)} / ${fmtCurrency(TOTAL_POOL)}`;
+    } else {
+      const diff = TOTAL_POOL - total;
+      pill.className = "pool-pill warn num";
+      pill.textContent = diff > 0
+        ? `Unassigned: ${fmtCurrency(diff)} remaining`
+        : `Over budget by ${fmtCurrency(-diff)}`;
+    }
+
+    // Banner
+    const banner = document.getElementById("modeBanner");
+    if (!isLag) {
+      banner.className = "mode-banner is-raw";
+      banner.innerHTML = `
+        <div>
+          <strong>Raw Reported View:</strong> <code>Display-APAC</code> reads <strong>1.70x</strong> only because <strong>59%</strong> of its conversions are still in the 6-day fulfillment lag window. Funding <code>Search-US</code> blindly hits <strong>+28%</strong> marginal CPA saturation.
+        </div>
+        <button id="bannerSwitchBtn" type="button" class="mode-banner-action">Switch to Lag-Adjusted →</button>
+      `;
+    } else {
+      banner.className = "mode-banner is-lag";
+      banner.innerHTML = `
+        <div>
+          <strong>Lag-Adjusted Settled View (6d Model):</strong> <code>Display-APAC</code> projects to <strong>3.80x settled ROAS</strong> (41% settled today), while <code>Search-US</code> marginal return decays as incremental spend pushes past $10k.
+        </div>
+        <button id="bannerSwitchBtn" type="button" class="mode-banner-action">Compare Raw Reported</button>
+      `;
+    }
+    document.getElementById("bannerSwitchBtn").addEventListener("click", () => {
+      state.viewMode = isLag ? "raw" : "lag";
+      render();
+    });
+
+    // Calculate revenues under both models
+    let rawRev = 0;
+    let lagRev = 0;
+    let lagLow = 0;
+    let lagHigh = 0;
+
+    CAMPAIGNS.forEach(c => {
+      const amt = state.alloc[c.id];
+      const rawR = getEffectiveRoas(c, amt, "raw");
+      const lagR = getEffectiveRoas(c, amt, "lag");
+      const activeR = isLag ? lagR : rawR;
+
+      rawRev += amt * rawR;
+      lagRev += amt * lagR;
+      lagLow += amt * Math.max(0.5, lagR - c.uncertaintyHalfWidth);
+      lagHigh += amt * (lagR + c.uncertaintyHalfWidth);
+
+      // Update card DOM
+      document.getElementById("roasLabel_" + c.id).textContent = isLag ? "Projected Settled ROAS" : "Raw Reported ROAS";
+      document.getElementById("roasVal_" + c.id).textContent = fmtRoas(activeR);
+
+      const deltaEl = document.getElementById("roasDelta_" + c.id);
+      if (isLag) {
+        if (c.id === "display_apac") {
+          deltaEl.textContent = "Raw 1.70x → +2.10x lag lift (±0.45x)";
+          deltaEl.className = "roas-delta up num";
+        } else if (c.id === "search_us") {
+          deltaEl.textContent = `Raw 4.10x → Marginal decay at ${fmtCurrency(amt)}`;
+          deltaEl.className = "roas-delta down num";
+        } else {
+          deltaEl.textContent = "Raw 2.90x → Stable settlement";
+          deltaEl.className = "roas-delta num";
+        }
+      } else {
+        if (c.id === "display_apac") {
+          deltaEl.textContent = "Proj. 3.80x when 6d lag settles";
+          deltaEl.className = "roas-delta up num";
+        } else if (c.id === "search_us") {
+          deltaEl.textContent = "98% settled · CPA rising +28%";
+          deltaEl.className = "roas-delta down num";
+        } else {
+          deltaEl.textContent = "95% settled";
+          deltaEl.className = "roas-delta num";
+        }
+      }
+
+      document.getElementById("estRev_" + c.id).textContent = fmtCurrency(amt * activeR);
+      document.getElementById("sharePct_" + c.id).textContent = total > 0 ? Math.round((amt / TOTAL_POOL) * 100) + "%" : "0%";
+      document.getElementById("postSpend_" + c.id).textContent = `Post-alloc total: ${fmtCurrency(c.spent + amt)}`;
+
+      const slider = document.getElementById("slider_" + c.id);
+      if (Number(slider.value) !== amt) slider.value = amt;
+      const numEl = document.getElementById("num_" + c.id);
+      if (document.activeElement !== numEl) numEl.value = amt;
+
+      const noteEl = document.getElementById("note_" + c.id);
+      if (c.id === "search_us" && amt > 14000) {
+        noteEl.className = "camp-note danger";
+        noteEl.innerHTML = `<span><strong>Saturation risk:</strong> Allocating ${fmtCurrency(amt)} into Search-US accelerates the +28% marginal CPA rise.</span><span class="mono">Eff. ${fmtRoas(lagR)}</span>`;
+      } else if (c.id === "display_apac" && amt >= 15000) {
+        noteEl.className = "camp-note caution";
+        noteEl.innerHTML = `<span><strong>Lag exposure:</strong> ${fmtCurrency(amt)} relies on 59% unsettled conversions (6d fulfillment delay).</span><span class="mono">CI ${fmtRoas(lagR - 0.45)}–${fmtRoas(lagR + 0.45)}</span>`;
+      } else {
+        noteEl.className = "camp-note";
+        noteEl.innerHTML = `<span>${c.lagNote}</span>`;
+      }
+    });
+
+    // Comparison bars
+    const maxRev = 170000;
+    const rawRoasBlended = total > 0 ? rawRev / total : 0;
+    const lagRoasBlended = total > 0 ? lagRev / total : 0;
+
+    document.getElementById("rawRevLabel").textContent = `${fmtCurrency(rawRev)} (${fmtRoas(rawRoasBlended)})`;
+    document.getElementById("lagRevLabel").textContent = `${fmtCurrency(lagRev)} (${fmtRoas(lagRoasBlended)})`;
+    document.getElementById("rawRevBar").style.width = Math.min(100, (rawRev / maxRev) * 100).toFixed(1) + "%";
+    document.getElementById("lagRevBar").style.width = Math.min(100, (lagRev / maxRev) * 100).toFixed(1) + "%";
+    document.getElementById("compareSub").textContent = `Lag delta: ${lagRev - rawRev >= 0 ? "+" : ""}${fmtCurrency(lagRev - rawRev)}`;
+
+    // Right panel KPIs
+    const activeRev = isLag ? lagRev : rawRev;
+    const activeBlended = isLag ? lagRoasBlended : rawRoasBlended;
+
+    document.getElementById("activeModelTag").textContent = isLag ? "Lag-Adjusted" : "Raw Reported";
+    document.getElementById("activeModelTag").className = isLag ? "tag tag-ok" : "tag tag-warn";
+    document.getElementById("kpiRevenue").textContent = fmtCurrency(activeRev);
+    document.getElementById("kpiRange").textContent = isLag
+      ? `6d band: ${fmtCurrency(lagLow)} – ${fmtCurrency(lagHigh)}`
+      : `Lag-adj est: ${fmtCurrency(lagRev)}`;
+    document.getElementById("kpiRoas").textContent = fmtRoas(activeBlended);
+    document.getElementById("kpiRoasSub").textContent = isLag
+      ? `Settled range ${fmtRoas(total ? lagLow / total : 0)}–${fmtRoas(total ? lagHigh / total : 0)}`
+      : `On ${fmtCurrency(total)} allocated`;
+
+    // Summary table
+    const tbody = document.getElementById("summaryRows");
+    tbody.innerHTML = CAMPAIGNS.map(c => {
+      const amt = state.alloc[c.id];
+      const pct = Math.round((amt / TOTAL_POOL) * 100);
+      return `<tr>
+        <td class="mono" style="font-weight:600;">${c.name}</td>
+        <td class="num" style="color:var(--ink-secondary);">${pct}%</td>
+        <td class="mono" style="font-weight:700;">${fmtCurrency(amt)}</td>
+      </tr>`;
+    }).join("") + `
+      <tr class="total-row">
+        <td>Total Pool</td>
+        <td class="num">${Math.round((total / TOTAL_POOL) * 100)}%</td>
+        <td class="mono" style="color:${isBalanced ? "var(--emerald)" : "var(--crimson)"};">${fmtCurrency(total)}</td>
+      </tr>
+    `;
+
+    // Balance warning
+    const balAlert = document.getElementById("balanceAlert");
+    if (!isBalanced) {
+      balAlert.style.display = "flex";
+      const diff = TOTAL_POOL - total;
+      document.getElementById("balanceAlertText").textContent = diff > 0
+        ? `Allocate remaining ${fmtCurrency(diff)} to reach $40,000.`
+        : `Reduce allocation by ${fmtCurrency(-diff)} to match $40,000.`;
+    } else {
+      balAlert.style.display = "none";
+    }
+
+    // Dynamic Uncertainty Warning
+    const apacShare = Math.round((state.alloc.display_apac / TOTAL_POOL) * 100);
+    const searchAmt = state.alloc.search_us;
+    const uList = document.getElementById("uncertaintyList");
+    const warnings = [];
+    warnings.push(`<strong>Display-APAC (${fmtCurrency(state.alloc.display_apac)}, ${apacShare}%):</strong> 59% of conversions are still unsettled (6-day lag). Final settled ROAS could land between <strong>3.35x and 4.25x</strong>.`);
+    if (searchAmt > 14000) {
+      warnings.push(`<strong>Search-US (${fmtCurrency(searchAmt)}):</strong> Heavy concentration into a channel with <strong>+28% rising marginal CPA</strong> risks overpaying for saturated clicks.`);
+    } else {
+      warnings.push(`<strong>Search-US (${fmtCurrency(searchAmt)}):</strong> Capped below severe saturation, though marginal CPA remains elevated (+28%).`);
+    }
+    if (!isLag) {
+      warnings.push(`<strong>Mode caution:</strong> You are committing while viewing <em>Raw Reported</em> ROAS, which understates Display-APAC by ~2.1x.`);
+    }
+    uList.innerHTML = warnings.map(w => `<li>${w}</li>`).join("");
+
+    // Commit button state
+    const ack = document.getElementById("ackChk").checked;
+    const commitBtn = document.getElementById("commitBtn");
+    commitBtn.disabled = !(isBalanced && ack);
+
+    // Receipt box
+    const receipt = document.getElementById("receiptBox");
+    if (state.committed) {
+      receipt.classList.add("visible");
+      document.getElementById("receiptTime").textContent = state.committed.timestamp;
+      document.getElementById("receiptSummary").innerHTML = `
+        Committed via <strong>${state.committed.viewMode === "lag" ? "Lag-Adjusted (6d)" : "Raw Reported"}</strong> view:
+        <code>Search-US ${fmtCurrency(state.committed.alloc.search_us)}</code> ·
+        <code>PaidSocial-EU ${fmtCurrency(state.committed.alloc.social_eu)}</code> ·
+        <code>Display-APAC ${fmtCurrency(state.committed.alloc.display_apac)}</code>.
+        Lag-adjusted expected return: <strong>${fmtCurrency(state.committed.lagRev)}</strong> (6d band ${fmtCurrency(state.committed.lagLow)}–${fmtCurrency(state.committed.lagHigh)}).
+      `;
+    } else {
+      receipt.classList.remove("visible");
+    }
+  }
+
+  // Wire global events
+  document.getElementById("btnRaw").addEventListener("click", () => {
+    state.viewMode = "raw";
+    render();
+  });
+
+  document.getElementById("btnLag").addEventListener("click", () => {
+    state.viewMode = "lag";
+    render();
+  });
+
+  document.getElementById("autoBalanceChk").addEventListener("change", e => {
+    state.autoBalance = e.target.checked;
+  });
+
+  document.querySelectorAll("[data-preset]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const p = PRESETS[btn.dataset.preset];
+      state.alloc = { ...p };
+      state.committed = null;
+      if (btn.dataset.preset === "lag_opt") state.viewMode = "lag";
+      updatePresetChips();
+      render();
+    });
+  });
+
+  document.getElementById("snapBtn").addEventListener("click", snapToPool);
+
+  document.getElementById("ackChk").addEventListener("change", render);
+
+  document.getElementById("commitBtn").addEventListener("click", () => {
+    if (totalAllocated() !== TOTAL_POOL || !document.getElementById("ackChk").checked) return;
+    let lagRev = 0, lagLow = 0, lagHigh = 0;
+    CAMPAIGNS.forEach(c => {
+      const amt = state.alloc[c.id];
+      const r = getEffectiveRoas(c, amt, "lag");
+      lagRev += amt * r;
+      lagLow += amt * Math.max(0.5, r - c.uncertaintyHalfWidth);
+      lagHigh += amt * (r + c.uncertaintyHalfWidth);
+    });
+    const now = new Date();
+    const ts = now.toTimeString().slice(0, 8) + " UTC";
+    state.committed = {
+      timestamp: ts,
+      viewMode: state.viewMode,
+      alloc: { ...state.alloc },
+      lagRev: Math.round(lagRev),
+      lagLow: Math.round(lagLow),
+      lagHigh: Math.round(lagHigh),
+      uncertaintyAcknowledged: true
+    };
+    render();
+  });
+
+  document.getElementById("copyPlanBtn").addEventListener("click", function () {
+    if (!state.committed) return;
+    const payload = JSON.stringify({
+      pool_usd: TOTAL_POOL,
+      committed_at: state.committed.timestamp,
+      review_mode: state.committed.viewMode,
+      allocations_usd: {
+        "Search-US": state.committed.alloc.search_us,
+        "PaidSocial-EU": state.committed.alloc.social_eu,
+        "Display-APAC": state.committed.alloc.display_apac
+      },
+      lag_adjusted_expected_revenue_usd: state.committed.lagRev,
+      settlement_6d_band_usd: [state.committed.lagLow, state.committed.lagHigh],
+      warnings: [
+        "Display-APAC only 41% settled (6-day fulfillment lag)",
+        "Search-US marginal CPA rising +28%"
+      ]
+    }, null, 2);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(payload).catch(() => {});
+    }
+    this.textContent = "Copied JSON ✓";
+    setTimeout(() => { this.textContent = "Copy Plan JSON"; }, 1600);
+  });
+
+  document.getElementById("editPlanBtn").addEventListener("click", () => {
+    state.committed = null;
+    render();
+  });
+
+  buildCards();
+  updatePresetChips();
+  render();
+})();
+</script>
+</body>
+</html>

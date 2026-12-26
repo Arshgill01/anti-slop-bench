@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlashAttention-3: Asynchrony &amp; FP8 Incoherent Processing — Reader</title>
+<style>
+  :root {
+    --paper: #faf8f3;
+    --surface: #f3efe6;
+    --card: #ffffff;
+    --ink: #1e1d1a;
+    --ink-2: #4a463f;
+    --ink-muted: #767066;
+    --rule: #e2dcd0;
+    --accent: #2c4c7c;
+    --accent-soft: #edf2f8;
+    --hl-bg: #fef08a;
+    --hl-border: #ca8a04;
+    --ok: #1f6b47;
+    --ok-bg: #ebf7f1;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --reader-size: 18px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Quiet Top Chrome */
+  .top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(250, 248, 243, 0.94);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .top-bar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 11px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .crumb {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .crumb strong {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .ghost-btn {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .ghost-btn:hover {
+    background: var(--surface);
+    border-color: #cbc3b4;
+  }
+
+  .recall-toggle {
+    background: var(--card);
+    border-color: #c8d3e3;
+    color: var(--accent);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .recall-toggle[aria-expanded="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .badge-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .recall-toggle[aria-expanded="true"] .badge-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+
+  /* Main Reading + Quiet Margin Layout */
+  .page-frame {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 42px 24px 96px;
+    display: grid;
+    grid-template-columns: minmax(0, 680px) minmax(290px, 340px);
+    justify-content: center;
+    gap: 56px;
+    align-items: start;
+    transition: grid-template-columns 0.2s ease;
+  }
+
+  .page-frame.drawer-closed {
+    grid-template-columns: minmax(0, 680px);
+  }
+
+  /* Article Typography */
+  .chapter {
+    min-width: 0;
+  }
+
+  .chapter-meta {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    margin-bottom: 10px;
+  }
+
+  .chapter h1 {
+    font-family: var(--font-serif);
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+
+  .chapter-deck {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 17px;
+    color: var(--ink-2);
+    margin: 0 0 28px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--rule);
+    line-height: 1.55;
+  }
+
+  .chapter section {
+    margin-bottom: 30px;
+  }
+
+  .chapter h2 {
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+
+  .chapter p {
+    font-family: var(--font-serif);
+    font-size: var(--reader-size);
+    line-height: 1.76;
+    margin: 0 0 16px;
+    color: var(--ink);
+  }
+
+  /* Equations */
+  .eq-block {
+    margin: 18px 0 20px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border-left: 3px solid #c7bfb0;
+    border-radius: 0 6px 6px 0;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    text-align: center;
+    color: var(--ink);
+    overflow-x: auto;
+  }
+
+  .eq-block .math-var {
+    font-style: italic;
+  }
+
+  .eq-caption {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 6px;
+    font-style: normal;
+  }
+
+  .num-fact {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    color: var(--ink);
+  }
+
+  /* Source Sentence Highlighting */
+  .src-sentence {
+    border-radius: 3px;
+    transition: background-color 0.25s ease, box-shadow 0.25s ease;
+    padding: 1px 0;
+  }
+
+  .src-sentence.highlighted {
+    background: var(--hl-bg);
+    box-shadow: 0 2px 0 var(--hl-border);
+    padding: 2px 4px;
+  }
+
+  .src-tag {
+    display: none;
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #854d0e;
+    background: #fef9c3;
+    border: 1px solid #eab308;
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin-right: 5px;
+    vertical-align: 1px;
+  }
+
+  .src-sentence.highlighted .src-tag {
+    display: inline-block;
+  }
+
+  .chapter-foot {
+    margin-top: 34px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  /* Unobtrusive Recall Rail / Drawer */
+  .recall-drawer {
+    position: sticky;
+    top: 76px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 18px;
+  }
+
+  .page-frame.drawer-closed .recall-drawer {
+    display: none;
+  }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .drawer-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-2);
+  }
+
+  .drawer-progress {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  .q-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .q-card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 13px 14px;
+    transition: border-color 0.15s ease;
+  }
+
+  .q-card.active {
+    border-color: var(--hl-border);
+    box-shadow: 0 0 0 1px rgba(202, 138, 4, 0.25);
+  }
+
+  .q-card.mastered {
+    border-color: #9fd4b9;
+  }
+
+  .q-num {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-muted);
+    margin-bottom: 5px;
+  }
+
+  .q-prompt {
+    margin: 0 0 11px;
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .q-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .q-btn {
+    appearance: none;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .q-btn:hover {
+    background: var(--surface);
+  }
+
+  .q-btn.locate {
+    border-color: #c5d3e6;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .q-btn.locate:hover {
+    background: #dfe9f6;
+  }
+
+  .q-answer {
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--rule);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    display: none;
+  }
+
+  .q-answer.open {
+    display: block;
+  }
+
+  .q-self-check {
+    display: flex;
+    gap: 6px;
+    margin-top: 9px;
+  }
+
+  .check-pill {
+    flex: 1;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .check-pill.done {
+    background: var(--ok-bg);
+    border-color: #86c9a7;
+    color: var(--ok);
+  }
+
+  .clear-hl {
+    margin-top: 12px;
+    width: 100%;
+    font-size: 12px;
+    color: var(--ink-muted);
+    background: transparent;
+    border: 1px dashed var(--rule);
+    border-radius: 5px;
+    padding: 6px;
+    cursor: pointer;
+    display: none;
+  }
+
+  .clear-hl.visible { display: block; }
+
+  /* Mobile Drawer Behavior */
+  @media (max-width: 980px) {
+    .page-frame {
+      grid-template-columns: minmax(0, 680px);
+      gap: 28px;
+      padding: 28px 20px 108px;
+    }
+
+    .recall-drawer {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      top: auto;
+      max-height: 70vh;
+      overflow-y: auto;
+      z-index: 30;
+      box-shadow: 0 10px 30px rgba(30, 29, 26, 0.18);
+      background: var(--paper);
+    }
+
+    .page-frame.drawer-closed .recall-drawer {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .top-bar-inner {
+      padding: 10px 14px;
+    }
+
+    .page-frame {
+      padding: 22px 16px 92px;
+    }
+
+    .chapter h1 {
+      font-size: 25px;
+    }
+
+    .chapter-deck {
+      font-size: 15.5px;
+    }
+
+    .eq-block {
+      font-size: 15px;
+      padding: 12px 10px;
+    }
+  }
+</style>
+</head>
+<body>
+<header class="top-bar">
+  <div class="top-bar-inner">
+    <div class="crumb"><strong>Systems Notes</strong> · Ch. 4 · FlashAttention-3</div>
+    <div class="top-controls">
+      <button type="button" class="ghost-btn" id="fontDown" aria-label="Decrease text size">A&minus;</button>
+      <button type="button" class="ghost-btn" id="fontUp" aria-label="Increase text size">A+</button>
+      <button type="button" class="ghost-btn recall-toggle" id="drawerToggle" aria-expanded="true" aria-controls="recallDrawer">
+        Recall <span class="badge-count" id="recallCount">0/2</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="page-frame" id="pageFrame">
+  <article class="chapter" aria-label="Technical reading excerpt">
+    <div class="chapter-meta">Technical Excerpt · Hopper H100 Kernel Architecture · ~350 words</div>
+    <h1>FlashAttention-3: Asynchrony &amp; FP8 Incoherent Processing</h1>
+    <p class="chapter-deck">How warp-specialized pipelining and randomized Hadamard transforms unlock Hopper Tensor Core throughput without sacrificing attention accuracy.</p>
+
+    <section id="sec-1">
+      <h2>1. Warp-Specialized Producer-Consumer Asynchrony</h2>
+      <p>
+        Standard FlashAttention-2 executes matrix multiplications and softmax rescaling sequentially within the same threadblock warps, leaving Hopper H100 Tensor Cores idle roughly two-thirds of the time.
+        <span class="src-sentence" id="src-q1a" data-q="q1"><span class="src-tag">Q1 Source</span>FlashAttention-3 restructures the kernel into asynchronous producer warpgroups—which stream query, key, and value tiles via the Tensor Memory Accelerator (TMA)—and consumer warpgroups that issue non-blocking WGMMA instructions.</span>
+        By decoupling memory movement from arithmetic execution, the hardware overlaps global-to-shared tile transfers directly with compute.
+      </p>
+      <p>
+        <span class="src-sentence" id="src-q1b" data-q="q1">With warp-specialized producer-consumer overlap and two-stage pipelining, FlashAttention-3 reaches up to <span class="num-fact">740 TFLOPS</span> in BF16 (roughly 75% of H100 theoretical peak), nearly doubling FlashAttention-2 throughput on long contexts.</span>
+      </p>
+    </section>
+
+    <section id="sec-2">
+      <h2>2. Interleaved Softmax Pipelining &amp; FP8 Tensor Cores</h2>
+      <p>
+        Even with TMA hiding HBM latency, exponentiation inside online softmax runs on the lower-throughput Multi-Function Unit (<span class="num-fact">MUFU.EX2</span>) and stalls Tensor Core issue slots if executed serially. FlashAttention-3 resolves this through intra-warpgroup ping-pong scheduling: while one warpgroup evaluates softmax scaling on tile <em>j</em>, the sibling warpgroup executes the <span class="num-fact">WGMMA</span> GEMM for tile <em>j + 1</em>:
+      </p>
+      <div class="eq-block" aria-label="Online softmax and overlapped GEMM recurrence">
+        <span class="math-var">P</span><sub>(j)</sub> = exp(<span class="math-var">S</span><sub>(j)</sub> &minus; <span class="math-var">m</span><sub>(j)</sub>) &nbsp;&parallel;&nbsp; <span class="math-var">S</span><sub>(j+1)</sub> = <span class="math-var">Q</span><span class="math-var">K</span><sub>(j+1)</sub><sup>&top;</sup>
+        <span class="eq-caption">Concurrent MUFU softmax on block j overlapped with asynchronous WGMMA GEMM on block j + 1.</span>
+      </div>
+      <p>
+        <span class="src-sentence" id="src-q1c" data-q="q1">Extending this asynchronous pipeline to low-precision <span class="num-fact">e4m3</span> FP8 Tensor Cores pushes forward attention throughput to <span class="num-fact">1.2 PFLOPS</span> in FP8 while maintaining O(N) HBM traffic.</span>
+      </p>
+    </section>
+
+    <section id="sec-3">
+      <h2>3. FP8 Incoherent Processing via Hadamard Transform</h2>
+      <p>
+        Naive per-block FP8 quantization degrades attention quality because transformer <span class="math-var">Q</span> and <span class="math-var">K</span> activations contain sharp channel-wise outliers that stretch block scaling factors and crush smaller values to zero.
+        <span class="src-sentence" id="src-q2" data-q="q2"><span class="src-tag">Q2 Source</span>FlashAttention-3 mitigates outliers via incoherent processing—multiplying both <span class="math-var">Q</span> and <span class="math-var">K</span> by a randomized orthogonal Hadamard matrix <span class="math-var">HD</span> that leaves inner products invariant while spreading outlier energy uniformly across coordinates, yielding <span class="num-fact">2.6&times;</span> lower block quantization error than baseline FP8.</span>
+      </p>
+      <div class="eq-block" aria-label="Orthogonal Hadamard inner-product invariance">
+        (<span class="math-var">Q</span><span class="math-var">H</span><span class="math-var">D</span>)(<span class="math-var">K</span><span class="math-var">H</span><span class="math-var">D</span>)<sup>&top;</sup> = <span class="math-var">Q</span>(<span class="math-var">H</span><span class="math-var">D</span><span class="math-var">D</span><sup>&top;</sup><span class="math-var">H</span><sup>&top;</sup>)<span class="math-var">K</span><sup>&top;</sup> = <span class="math-var">Q</span><span class="math-var">K</span><sup>&top;</sup>
+        <span class="eq-caption">Because H is Walsh-Hadamard orthogonal and D is a random &plusmn;1 diagonal sign matrix, (HD)(HD)ᵀ = I.</span>
+      </div>
+      <p>
+        Because the fast Walsh-Hadamard transform costs only O(<em>d</em> log <em>d</em>) register operations and fuses into the prologue before FP8 casting, it adds negligible latency while keeping FP8 attention accuracy within a narrow margin of BF16.
+      </p>
+    </section>
+
+    <footer class="chapter-foot">
+      <span>3 sections · 354 words · Estimated read: 2 min</span>
+      <span>Use the Recall panel to test retention and jump to source sentences.</span>
+    </footer>
+  </article>
+
+  <!-- Unobtrusive Recall Panel / Drawer -->
+  <aside class="recall-drawer" id="recallDrawer" aria-label="Reading recall questions">
+    <div class="drawer-head">
+      <h2 class="drawer-title">Active Recall</h2>
+      <span class="drawer-progress" id="drawerStatus">2 questions</span>
+    </div>
+
+    <div class="q-list">
+      <!-- Question 1 -->
+      <div class="q-card" data-qcard="q1">
+        <div class="q-num">
+          <span>Question 1 · §1–2</span>
+          <span id="status-q1">Unanswered</span>
+        </div>
+        <p class="q-prompt">How does FlashAttention-3 overlap memory and compute on Hopper, and what peak BF16 and FP8 throughputs does it achieve?</p>
+        <div class="q-actions">
+          <button type="button" class="q-btn" data-reveal="q1">Reveal Answer</button>
+          <button type="button" class="q-btn locate" data-locate="q1">Jump to Source</button>
+        </div>
+        <div class="q-answer" id="ans-q1">
+          It splits warpgroups into TMA producers and WGMMA consumers with interleaved softmax/GEMM pipelining, achieving <strong>740 TFLOPS in BF16</strong> and <strong>1.2 PFLOPS in FP8</strong>.
+          <div class="q-self-check">
+            <button type="button" class="check-pill" data-mark="q1">Mark Recalled</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question 2 -->
+      <div class="q-card" data-qcard="q2">
+        <div class="q-num">
+          <span>Question 2 · §3</span>
+          <span id="status-q2">Unanswered</span>
+        </div>
+        <p class="q-prompt">Why does incoherent processing with a randomized Hadamard matrix <em>HD</em> preserve exact attention scores, and how much does it cut FP8 block error?</p>
+        <div class="q-actions">
+          <button type="button" class="q-btn" data-reveal="q2">Reveal Answer</button>
+          <button type="button" class="q-btn locate" data-locate="q2">Jump to Source</button>
+        </div>
+        <div class="q-answer" id="ans-q2">
+          Because <em>HD</em> is orthogonal, <code>(QHD)(KHD)ᵀ = QKᵀ</code> leaves inner products invariant while dispersing outlier magnitudes across coordinates, reducing block quantization error by <strong>2.6&times;</strong>.
+          <div class="q-self-check">
+            <button type="button" class="check-pill" data-mark="q2">Mark Recalled</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="clear-hl" id="clearHlBtn">Clear source highlight</button>
+  </aside>
+</div>
+
+<script>
+(function () {
+  const frame = document.getElementById('pageFrame');
+  const toggleBtn = document.getElementById('drawerToggle');
+  const clearBtn = document.getElementById('clearHlBtn');
+  const recalled = { q1: false, q2: false };
+  let fontSize = 18;
+
+  // Start collapsed on narrow mobile screens so calm reading owns the first paint
+  function initDrawerForViewport() {
+    if (window.innerWidth <= 980) {
+      frame.classList.add('drawer-closed');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
+  initDrawerForViewport();
+
+  toggleBtn.addEventListener('click', () => {
+    const isClosed = frame.classList.toggle('drawer-closed');
+    toggleBtn.setAttribute('aria-expanded', isClosed ? 'false' : 'true');
+  });
+
+  // Gentle reading font-size controls
+  document.getElementById('fontDown').addEventListener('click', () => {
+    fontSize = Math.max(15, fontSize - 1);
+    document.documentElement.style.setProperty('--reader-size', fontSize + 'px');
+  });
+
+  document.getElementById('fontUp').addEventListener('click', () => {
+    fontSize = Math.min(22, fontSize + 1);
+    document.documentElement.style.setProperty('--reader-size', fontSize + 'px');
+  });
+
+  function clearHighlights() {
+    document.querySelectorAll('.src-sentence.highlighted').forEach((el) => el.classList.remove('highlighted'));
+    document.querySelectorAll('.q-card.active').forEach((el) => el.classList.remove('active'));
+    clearBtn.classList.remove('visible');
+  }
+
+  function jumpToSource(qid) {
+    clearHighlights();
+    const targets = document.querySelectorAll(`.src-sentence[data-q="${qid}"]`);
+    if (!targets.length) return;
+
+    targets.forEach((el) => el.classList.add('highlighted'));
+    const card = document.querySelector(`.q-card[data-qcard="${qid}"]`);
+    if (card) card.classList.add('active');
+    clearBtn.classList.add('visible');
+
+    // On mobile, briefly fold the drawer so the highlighted passage is unobstructed
+    if (window.innerWidth <= 980) {
+      frame.classList.add('drawer-closed');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    targets[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  document.querySelectorAll('[data-reveal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qid = btn.getAttribute('data-reveal');
+      const ans = document.getElementById('ans-' + qid);
+      const opening = !ans.classList.contains('open');
+      ans.classList.toggle('open', opening);
+      btn.textContent = opening ? 'Hide Answer' : 'Reveal Answer';
+    });
+  });
+
+  document.querySelectorAll('[data-locate]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qid = btn.getAttribute('data-locate');
+      jumpToSource(qid);
+    });
+  });
+
+  document.querySelectorAll('[data-mark]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qid = btn.getAttribute('data-mark');
+      recalled[qid] = !recalled[qid];
+      btn.classList.toggle('done', recalled[qid]);
+      btn.textContent = recalled[qid] ? 'Recalled ✓' : 'Mark Recalled';
+
+      const card = document.querySelector(`.q-card[data-qcard="${qid}"]`);
+      card.classList.toggle('mastered', recalled[qid]);
+      document.getElementById('status-' + qid).textContent = recalled[qid] ? 'Recalled' : 'Unanswered';
+
+      const count = (recalled.q1 ? 1 : 0) + (recalled.q2 ? 1 : 0);
+      document.getElementById('recallCount').textContent = `${count}/2`;
+      document.getElementById('drawerStatus').textContent = count === 2 ? 'All recalled' : `${count} of 2 recalled`;
+    });
+  });
+
+  clearBtn.addEventListener('click', clearHighlights);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal KYC Name Triage — Case PNQ-411038</title>
+  <style>
+    :root {
+      --bg: #f4f3ee;
+      --surface: #ffffff;
+      --surface-subtle: #faf9f6;
+      --surface-tint: #eef2f6;
+      --ink: #171a21;
+      --ink-secondary: #4a5260;
+      --ink-muted: #68707e;
+      --border: #d5dae2;
+      --border-strong: #b4bcc9;
+      --navy: #143a66;
+      --navy-hover: #0e2b4d;
+      --navy-soft: #e8eff8;
+      --amber-bg: #fef7e6;
+      --amber-border: #e5b84b;
+      --amber-ink: #7a4b00;
+      --green-bg: #ecfdf3;
+      --green-border: #6bc497;
+      --green-ink: #125b37;
+      --red-bg: #fef1f2;
+      --red-border: #e68a92;
+      --red-ink: #8c1823;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    /* Top Verification Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .case-tag {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--navy);
+      background: var(--navy-soft);
+      border: 1px solid #c3d5ec;
+      padding: 4px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .app-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+
+    .applicant-meta {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+    }
+
+    .status-pill.ready {
+      border-color: var(--green-border);
+      background: var(--green-bg);
+      color: var(--green-ink);
+    }
+
+    .status-pill.flagged {
+      border-color: var(--red-border);
+      background: var(--red-bg);
+      color: var(--red-ink);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Main 2-Column Desk */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 16px 20px 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .panel-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    /* 3-Document Side-by-Side Strip */
+    .doc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      padding: 14px 16px;
+    }
+
+    .doc-card {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .doc-card.anchor {
+      border-top: 3px solid var(--navy);
+    }
+
+    .doc-card.variance {
+      border-top: 3px solid #d97706;
+    }
+
+    .doc-card.resolved-ok {
+      border-top: 3px solid #15803d;
+    }
+
+    .doc-card.resolved-flag {
+      border-top: 3px solid #b91c1c;
+    }
+
+    .doc-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .doc-issuer {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-secondary);
+    }
+
+    .doc-badge {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .badge-anchor {
+      background: var(--navy-soft);
+      color: var(--navy);
+    }
+
+    .badge-warn {
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+      border: 1px solid #f0cf7b;
+    }
+
+    .badge-ok {
+      background: var(--green-bg);
+      color: var(--green-ink);
+      border: 1px solid var(--green-border);
+    }
+
+    .badge-flag {
+      background: var(--red-bg);
+      color: var(--red-ink);
+      border: 1px solid var(--red-border);
+    }
+
+    .doc-name-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 9px;
+    }
+
+    .doc-field-label {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 3px;
+    }
+
+    .doc-extracted-name {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: break-word;
+      line-height: 1.35;
+    }
+
+    .doc-extracted-marathi {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .doc-translit {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+    }
+
+    .diff-token {
+      background: #fde68a;
+      color: #693b00;
+      padding: 0 3px;
+      border-radius: 2px;
+      border-bottom: 2px solid #d97706;
+    }
+
+    .doc-meta-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: auto;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .doc-meta-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .mono-val {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink);
+    }
+
+    /* Token Alignment Matrix */
+    .matrix-section {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px 14px;
+    }
+
+    .section-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+      flex-wrap: wrap;
+    }
+
+    .section-kicker h3 {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .section-kicker span {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .token-matrix {
+      display: grid;
+      grid-template-columns: 116px repeat(3, minmax(0, 1fr)) 118px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+      font-size: 12px;
+    }
+
+    .tm-cell {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .tm-cell:nth-child(5n) {
+      border-right: none;
+    }
+
+    .tm-row-last {
+      border-bottom: none;
+    }
+
+    .tm-head {
+      background: var(--surface-tint);
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--ink-secondary);
+    }
+
+    .tm-source {
+      background: var(--surface-subtle);
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .tm-token {
+      font-family: var(--mono);
+      font-weight: 600;
+      transition: background-color 0.15s;
+      cursor: pointer;
+    }
+
+    .tm-token.highlight-col {
+      background: #eef4fc;
+    }
+
+    .tm-token.mismatch-cell {
+      background: var(--amber-bg);
+      color: var(--amber-ink);
+    }
+
+    .tm-sub {
+      font-family: var(--sans);
+      font-size: 10.5px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    /* Marathi Source Excerpt Inspector */
+    .excerpt-panel {
+      margin-top: 14px;
+    }
+
+    .excerpt-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pdf-specimen {
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      background: #fcfbf7;
+      padding: 12px 14px;
+      position: relative;
+      box-shadow: inset 0 0 0 3px #f3f0e6;
+    }
+
+    .pdf-top-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1.5px solid #2c3545;
+      flex-wrap: wrap;
+    }
+
+    .mseb-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mseb-emblem {
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      background: #8c2318;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mseb-title-mr {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1a1d24;
+      line-height: 1.2;
+    }
+
+    .mseb-title-en {
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+    }
+
+    .pdf-file-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: #eae6d9;
+      color: #2f3540;
+      padding: 3px 7px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+
+    .pdf-fields-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .pdf-crop-callout {
+      background: #fffdf5;
+      border: 1.5px dashed #c78d20;
+      border-radius: 4px;
+      padding: 9px 11px;
+    }
+
+    .pdf-label-mr {
+      font-size: 11px;
+      color: var(--ink-secondary);
+      margin-bottom: 2px;
+    }
+
+    .pdf-value-mr {
+      font-size: 17px;
+      font-weight: 700;
+      color: #111318;
+      letter-spacing: 0.01em;
+    }
+
+    .pdf-translit-line {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    .pdf-addr-box {
+      background: #f6f4ec;
+      border: 1px solid #dcd7c7;
+      border-radius: 4px;
+      padding: 9px 11px;
+      font-size: 12px;
+    }
+
+    .pdf-addr-mr {
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+
+    .pdf-addr-en {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+    }
+
+    .gloss-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .gloss-chip {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      border-radius: 4px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .gloss-mr {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .gloss-map {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    .gloss-role {
+      font-size: 10.5px;
+      color: var(--ink-secondary);
+    }
+
+    .verify-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface-tint);
+      flex-wrap: wrap;
+    }
+
+    .verify-bar.verified {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+    }
+
+    .verify-label-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 210px;
+    }
+
+    .verify-label-group input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin-top: 2px;
+      accent-color: var(--navy);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .verify-text-main {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      display: block;
+    }
+
+    .verify-text-sub {
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      display: block;
+    }
+
+    /* Right Column: Adjudication & Export */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mismatch-list {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mismatch-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 13px 14px;
+      background: var(--surface);
+      transition: border-color 0.15s ease;
+    }
+
+    .mismatch-card.state-confirmed {
+      border-color: var(--green-border);
+      background: #fafefb;
+    }
+
+    .mismatch-card.state-flagged {
+      border-color: var(--red-border);
+      background: #fffafb;
+    }
+
+    .mm-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .mm-id {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      text-transform: uppercase;
+    }
+
+    .mm-title {
+      margin: 2px 0 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .mm-comp-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-bottom: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+    }
+
+    .mm-pair-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mm-doc-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      min-width: 85px;
+    }
+
+    .mm-doc-str {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .mm-rule {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin: 0 0 10px;
+    }
+
+    .mm-note-row {
+      margin-bottom: 10px;
+    }
+
+    .mm-note-input {
+      width: 100%;
+      padding: 6px 9px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 12px;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .mm-note-input:focus {
+      outline: 2px solid var(--navy);
+      outline-offset: 1px;
+      border-color: var(--navy);
+    }
+
+    .mm-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-decision {
+      padding: 8px 10px;
+      min-height: 38px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.12s ease;
+    }
+
+    .btn-decision:hover {
+      background: var(--surface-subtle);
+    }
+
+    .btn-confirm.active {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+
+    .btn-flag.active {
+      background: #b91c1c;
+      border-color: #b91c1c;
+      color: #ffffff;
+    }
+
+    /* Export Packet Card */
+    .export-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .canonical-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .canonical-row label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .canonical-select {
+      padding: 7px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .gate-checklist {
+      margin: 0;
+      padding: 9px 11px;
+      list-style: none;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .gate-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--ink-secondary);
+    }
+
+    .gate-item.done {
+      color: var(--green-ink);
+      font-weight: 600;
+    }
+
+    .gate-item.flagged {
+      color: var(--red-ink);
+      font-weight: 600;
+    }
+
+    .gate-state {
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .export-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-export-primary {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 14px;
+      border-radius: 5px;
+      border: 1px solid var(--navy);
+      background: var(--navy);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn-export-primary:hover:not(:disabled) {
+      background: var(--navy-hover);
+    }
+
+    .btn-export-primary:disabled {
+      background: #cfd5df;
+      border-color: #bcc4d0;
+      color: #5b6370;
+      cursor: not-allowed;
+    }
+
+    .btn-export-deficiency {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 12px;
+      border-radius: 5px;
+      border: 1px solid #b91c1c;
+      background: var(--red-bg);
+      color: var(--red-ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-export-deficiency.visible {
+      display: inline-flex;
+    }
+
+    .export-hint {
+      margin: 0;
+      font-size: 11.5px;
+      color: var(--ink-secondary);
+      text-align: center;
+    }
+
+    /* Exported Manifest Preview */
+    .manifest-preview {
+      display: none;
+      border-top: 1px solid var(--border);
+      background: #141923;
+      color: #e6edf3;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    .manifest-preview.open {
+      display: block;
+    }
+
+    .manifest-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      color: #7ee787;
+      font-weight: 700;
+    }
+
+    .manifest-pre {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #c9d1d9;
+      font-size: 11px;
+      line-height: 1.45;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    /* Responsive Breakpoints (Tablet & 390x844 Mobile) */
+    @media (max-width: 1080px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .topbar {
+        padding: 10px 14px;
+      }
+
+      .workspace {
+        padding: 12px 12px 24px;
+        gap: 14px;
+      }
+
+      .doc-grid {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      .pdf-fields-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .gloss-strip {
+        grid-template-columns: 1fr;
+      }
+
+      .token-matrix {
+        grid-template-columns: 82px repeat(3, minmax(0, 1fr));
+        font-size: 11px;
+      }
+
+      .tm-cell.hide-mobile {
+        display: none;
+      }
+
+      .tm-cell:nth-child(5n) {
+        border-right: 1px solid var(--border);
+      }
+
+      .tm-cell:nth-child(5n - 1) {
+        border-right: none;
+      }
+
+      .btn-decision {
+        min-height: 44px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="case-tag">KYC-PNQ-411038</span>
+      <h1 class="app-title">Document Name Discrepancy Triage</h1>
+      <div class="applicant-meta">
+        <span>Applicant: <strong>Ramesh K. Patil</strong></span>
+        <span aria-hidden="true">·</span>
+        <span>Flat 402, Pune 411038</span>
+        <span aria-hidden="true">·</span>
+        <span>3 Portal Uploads</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="globalStatusPill" class="status-pill" role="status" aria-live="polite">
+        <span class="status-dot"></span>
+        <span id="globalStatusText">0 of 3 verification steps complete</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Side-by-Side Document Comparison + Marathi Excerpt -->
+    <section aria-label="Uploaded Documents and Source Excerpt">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">1. Side-by-Side Uploaded Document Comparison</h2>
+          <span class="panel-sub">Anchor ID: UIDAI Aadhaar e-KYC</span>
+        </div>
+
+        <div class="doc-grid">
+          <!-- Doc 1: Aadhaar -->
+          <article class="doc-card anchor" aria-label="Aadhaar Document">
+            <div class="doc-card-head">
+              <span class="doc-issuer">Aadhaar · UIDAI</span>
+              <span class="doc-badge badge-anchor">ANCHOR ID</span>
+            </div>
+            <div class="doc-name-box">
+              <div class="doc-field-label">Name on Aadhaar</div>
+              <div class="doc-extracted-name">RAMESH K. PATIL</div>
+            </div>
+            <ul class="doc-meta-list">
+              <li><span>UID Ref</span><span class="mono-val">XXXX-XXXX-7814</span></li>
+              <li><span>Order</span><span class="mono-val">Given · Mid · Sur</span></li>
+              <li><span>Artifact</span><span class="mono-val">Signed XML (94 KB)</span></li>
+            </ul>
+          </article>
+
+          <!-- Doc 2: PAN -->
+          <article id="docCardPan" class="doc-card variance" aria-label="PAN Document">
+            <div class="doc-card-head">
+              <span class="doc-issuer">PAN · Income Tax Dept</span>
+              <span id="panCardBadge" class="doc-badge badge-warn">MISMATCH #1</span>
+            </div>
+            <div class="doc-name-box">
+              <div class="doc-field-label">Name on PAN Card</div>
+              <div class="doc-extracted-name">RAMESH <span class="diff-token">KRISHNAO</span> PATIL</div>
+            </div>
+            <ul class="doc-meta-list">
+              <li><span>PAN</span><span class="mono-val">BHGPP4829K</span></li>
+              <li><span>Variance</span><span class="mono-val">K. ↔ KRISHNAO</span></li>
+              <li><span>Artifact</span><span class="mono-val">NSDL PDF (148 KB)</span></li>
+            </ul>
+          </article>
+
+          <!-- Doc 3: MSEB Marathi Bill -->
+          <article id="docCardMseb" class="doc-card variance" aria-label="MSEB Marathi Bill">
+            <div class="doc-card-head">
+              <span class="doc-issuer">MSEB Utility Bill</span>
+              <span id="msebCardBadge" class="doc-badge badge-warn">MISMATCH #2</span>
+            </div>
+            <div class="doc-name-box">
+              <div class="doc-field-label">Devanagari &amp; Transliteration</div>
+              <div class="doc-extracted-marathi" lang="mr">पाटील रमेश कृष्णा</div>
+              <div class="doc-translit"><span class="diff-token">Patil</span> Ramesh <span class="diff-token">Krishna</span></div>
+            </div>
+            <ul class="doc-meta-list">
+              <li><span>Premises</span><span class="mono-val">Flat 402, Pune 411038</span></li>
+              <li><span>Artifact</span><span class="mono-val">242 KB PDF</span></li>
+              <li><span>Order</span><span class="mono-val">Surname-First (MR)</span></li>
+            </ul>
+          </article>
+        </div>
+
+        <!-- Token Alignment Matrix -->
+        <div class="matrix-section">
+          <div class="section-kicker">
+            <h3>Normalized Token Alignment Matrix</h3>
+            <span>Click a column to trace cross-document token equivalence</span>
+          </div>
+          <div class="token-matrix" role="table" aria-label="Name Token Alignment">
+            <div class="tm-cell tm-head" role="columnheader">Document</div>
+            <div class="tm-cell tm-head" role="columnheader">Given Name</div>
+            <div class="tm-cell tm-head" role="columnheader">Middle / Father</div>
+            <div class="tm-cell tm-head" role="columnheader">Surname</div>
+            <div class="tm-cell tm-head hide-mobile" role="columnheader">Raw Format</div>
+
+            <div class="tm-cell tm-source" role="rowheader">Aadhaar</div>
+            <div class="tm-cell tm-token" data-col="given" role="cell">RAMESH</div>
+            <div class="tm-cell tm-token" data-col="middle" role="cell">K.<span class="tm-sub">Initial</span></div>
+            <div class="tm-cell tm-token" data-col="surname" role="cell">PATIL</div>
+            <div class="tm-cell hide-mobile" role="cell"><span class="mono-val">F · M · L (Latin)</span></div>
+
+            <div class="tm-cell tm-source" role="rowheader">PAN Card</div>
+            <div class="tm-cell tm-token" data-col="given" role="cell">RAMESH</div>
+            <div class="tm-cell tm-token mismatch-cell" data-col="middle" role="cell">KRISHNAO<span class="tm-sub">-o patronymic</span></div>
+            <div class="tm-cell tm-token" data-col="surname" role="cell">PATIL</div>
+            <div class="tm-cell hide-mobile" role="cell"><span class="mono-val">F · M · L (Latin)</span></div>
+
+            <div class="tm-cell tm-source tm-row-last" role="rowheader">MSEB Bill</div>
+            <div class="tm-cell tm-token tm-row-last" data-col="given" role="cell">रमेश<span class="tm-sub">Ramesh (Token 2)</span></div>
+            <div class="tm-cell tm-token mismatch-cell tm-row-last" data-col="middle" role="cell">कृष्णा<span class="tm-sub">Krishna (Token 3)</span></div>
+            <div class="tm-cell tm-token tm-row-last" data-col="surname" role="cell">पाटील<span class="tm-sub">Patil (Token 1)</span></div>
+            <div class="tm-cell tm-row-last hide-mobile" role="cell"><span class="mono-val">L · F · M (Marathi)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Marathi Source Excerpt Verification Panel -->
+      <div class="panel excerpt-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">2. Marathi Source Excerpt Verification (MSEB Bill)</h2>
+          <span class="panel-sub">mseb_bill_oct2026_402.pdf · 242 KB PDF · Page 1/1</span>
+        </div>
+        <div class="excerpt-body">
+          <div class="pdf-specimen" aria-label="MSEB Marathi Bill PDF Excerpt">
+            <div class="pdf-top-strip">
+              <div class="mseb-brand">
+                <span class="mseb-emblem" aria-hidden="true">महा</span>
+                <div>
+                  <div class="mseb-title-mr" lang="mr">महाराष्ट्र राज्य वीज वितरण कंपनी मर्यादित (महावितरण)</div>
+                  <div class="mseb-title-en">MSEDCL / MSEB LT-I Residential Electricity Bill Excerpt</div>
+                </div>
+              </div>
+              <span class="pdf-file-tag">242 KB PDF · OCR + Vector Text</span>
+            </div>
+
+            <div class="pdf-fields-grid">
+              <div class="pdf-crop-callout">
+                <div class="pdf-label-mr" lang="mr">ग्राहकाचे नाव (Consumer Name — Line 14):</div>
+                <div class="pdf-value-mr" lang="mr">पाटील रमेश कृष्णा</div>
+                <div class="pdf-translit-line">Transliterated: Patil Ramesh Krishna</div>
+              </div>
+              <div class="pdf-addr-box">
+                <div class="pdf-label-mr" lang="mr">ग्राहक पत्ता व पिनकोड (Service Premises):</div>
+                <div class="pdf-addr-mr" lang="mr">फ्लॅट ४०२, कोथरूड विभाग, पुणे ४११०३८</div>
+                <div class="pdf-addr-en">Flat 402, Kothrud Div, Pune 411038 · BU 4631</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gloss-strip" aria-label="Devanagari Token Breakdown">
+            <div class="gloss-chip">
+              <span class="gloss-mr" lang="mr">१. पाटील</span>
+              <span class="gloss-map">→ Patil</span>
+              <span class="gloss-role">Surname (Marathi lead position)</span>
+            </div>
+            <div class="gloss-chip">
+              <span class="gloss-mr" lang="mr">२. रमेश</span>
+              <span class="gloss-map">→ Ramesh</span>
+              <span class="gloss-role">Given Name (Matches Aadhaar/PAN)</span>
+            </div>
+            <div class="gloss-chip">
+              <span class="gloss-mr" lang="mr">३. कृष्णा</span>
+              <span class="gloss-map">→ Krishna</span>
+              <span class="gloss-role">Father's Name (Initial K. / Krishnao)</span>
+            </div>
+          </div>
+
+          <div id="verifyBar" class="verify-bar">
+            <label class="verify-label-group" for="verifyMarathiCheck">
+              <input type="checkbox" id="verifyMarathiCheck" />
+              <span>
+                <span class="verify-text-main">I have inspected and verified the Marathi PDF source excerpt (242 KB PDF)</span>
+                <span class="verify-text-sub">Attests <strong lang="mr">पाटील रमेश कृष्णा</strong> transliterates to <strong>Patil Ramesh Krishna</strong> at Flat 402, Pune 411038.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Discrepancy Adjudication + Compliant Packet Export -->
+    <section class="right-col" aria-label="Discrepancy Adjudication and Export">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">3. Explicit Discrepancy Adjudication</h2>
+          <span class="panel-sub">Confirm or flag each variance</span>
+        </div>
+
+        <div class="mismatch-list">
+          <!-- Mismatch 1: Aadhaar vs PAN -->
+          <article id="cardMismatch1" class="mismatch-card" aria-labelledby="mm1Title">
+            <div class="mm-header">
+              <div>
+                <div class="mm-id">Discrepancy 01 · Middle Name Expansion</div>
+                <h3 id="mm1Title" class="mm-title">Aadhaar vs. PAN Middle Name Variance</h3>
+              </div>
+              <span id="mm1Badge" class="doc-badge badge-warn">PENDING</span>
+            </div>
+
+            <div class="mm-comp-box">
+              <div class="mm-pair-row">
+                <span class="mm-doc-tag">Aadhaar</span>
+                <span class="mm-doc-str">RAMESH <span class="diff-token">K.</span> PATIL</span>
+              </div>
+              <div class="mm-pair-row">
+                <span class="mm-doc-tag">PAN Card</span>
+                <span class="mm-doc-str">RAMESH <span class="diff-token">KRISHNAO</span> PATIL</span>
+              </div>
+            </div>
+
+            <p class="mm-rule">
+              <strong>Civic KYC Rule 4.2:</strong> Single-letter middle initial (<code>K.</code>) aligns with expanded patronymic (<code>KRISHNAO</code>, regional phonetic form of Krishnarao/Krishna) while Given and Surname match verbatim.
+            </p>
+
+            <div class="mm-note-row">
+              <input
+                type="text"
+                id="mm1Note"
+                class="mm-note-input"
+                aria-label="Reviewer note for Discrepancy 01"
+                value="Initial K. corresponds to expanded father's name KRISHNAO on NSDL PAN."
+              />
+            </div>
+
+            <div class="mm-actions" role="group" aria-label="Adjudicate Discrepancy 01">
+              <button type="button" id="btnConfirm1" class="btn-decision btn-confirm" data-target="1" data-action="confirmed">
+                ✓ Confirm Match
+              </button>
+              <button type="button" id="btnFlag1" class="btn-decision btn-flag" data-target="1" data-action="flagged">
+                ⚑ Flag Mismatch
+              </button>
+            </div>
+          </article>
+
+          <!-- Mismatch 2: MSEB Marathi Bill vs Aadhaar/PAN -->
+          <article id="cardMismatch2" class="mismatch-card" aria-labelledby="mm2Title">
+            <div class="mm-header">
+              <div>
+                <div class="mm-id">Discrepancy 02 · Surname-First &amp; Script Transliteration</div>
+                <h3 id="mm2Title" class="mm-title">MSEB Marathi Bill vs. Aadhaar / PAN</h3>
+              </div>
+              <span id="mm2Badge" class="doc-badge badge-warn">PENDING</span>
+            </div>
+
+            <div class="mm-comp-box">
+              <div class="mm-pair-row">
+                <span class="mm-doc-tag">Aadhaar / PAN</span>
+                <span class="mm-doc-str">RAMESH K. / KRISHNAO PATIL</span>
+              </div>
+              <div class="mm-pair-row">
+                <span class="mm-doc-tag">MSEB (242 KB)</span>
+                <span class="mm-doc-str"><span lang="mr">पाटील रमेश कृष्णा</span> (Patil Ramesh Krishna)</span>
+              </div>
+            </div>
+
+            <p class="mm-rule">
+              <strong>MSEDCL Billing Convention:</strong> Maharashtra utility records print <code>[Surname] [Given] [Father]</code> in Devanagari. Reordering yields <code>Ramesh Krishna Patil</code> (Flat 402, Pune 411038).
+            </p>
+
+            <div class="mm-note-row">
+              <input
+                type="text"
+                id="mm2Note"
+                class="mm-note-input"
+                aria-label="Reviewer note for Discrepancy 02"
+                value="Surname-first Marathi order normalized; कृष्णा (Krishna) aligns with K. / KRISHNAO."
+              />
+            </div>
+
+            <div class="mm-actions" role="group" aria-label="Adjudicate Discrepancy 02">
+              <button type="button" id="btnConfirm2" class="btn-decision btn-confirm" data-target="2" data-action="confirmed">
+                ✓ Confirm Match
+              </button>
+              <button type="button" id="btnFlag2" class="btn-decision btn-flag" data-target="2" data-action="flagged">
+                ⚑ Flag Mismatch
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <!-- Export Compliant Packet Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">4. Compliant KYC Packet Export</h2>
+          <span class="panel-sub">Signed JSON Audit Bundle</span>
+        </div>
+
+        <div class="export-body">
+          <div class="canonical-row">
+            <label for="canonicalSelect">Canonical Resolved Identity</label>
+            <select id="canonicalSelect" class="canonical-select">
+              <option value="RAMESH K. PATIL">RAMESH K. PATIL (UIDAI Aadhaar Anchor)</option>
+              <option value="RAMESH KRISHNA PATIL">RAMESH KRISHNA PATIL (Normalized Full Name)</option>
+              <option value="RAMESH KRISHNAO PATIL">RAMESH KRISHNAO PATIL (PAN Card Record)</option>
+            </select>
+          </div>
+
+          <ul class="gate-checklist" aria-label="Packet Export Prerequisites">
+            <li id="gateExcerpt" class="gate-item">
+              <span>Marathi source excerpt verified (242 KB PDF)</span>
+              <span id="gateExcerptStatus" class="gate-state">[REQUIRED]</span>
+            </li>
+            <li id="gateMm1" class="gate-item">
+              <span>Discrepancy 01 (Aadhaar vs. PAN)</span>
+              <span id="gateMm1Status" class="gate-state">[UNRESOLVED]</span>
+            </li>
+            <li id="gateMm2" class="gate-item">
+              <span>Discrepancy 02 (MSEB Marathi Bill)</span>
+              <span id="gateMm2Status" class="gate-state">[UNRESOLVED]</span>
+            </li>
+          </ul>
+
+          <div class="export-actions">
+            <button type="button" id="btnDownloadPacket" class="btn-export-primary" disabled>
+              ↓ Download Compliant Packet (.json)
+            </button>
+            <button type="button" id="btnExportDeficiency" class="btn-export-deficiency">
+              ↓ Export Flagged Deficiency Query (.json)
+            </button>
+            <p id="exportHint" class="export-hint">
+              Verify the Marathi excerpt and confirm both name discrepancies to enable compliant packet export.
+            </p>
+          </div>
+        </div>
+
+        <div id="manifestPreview" class="manifest-preview" aria-live="polite">
+          <div class="manifest-top">
+            <span id="manifestTitle">✓ PACKET GENERATED &amp; DOWNLOADED</span>
+            <span id="manifestFilename">compliant_packet_PNQ411038.json</span>
+          </div>
+          <pre id="manifestJson" class="manifest-pre"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const state = {
+        marathiVerified: false,
+        mm1: null, // 'confirmed' | 'flagged' | null
+        mm2: null, // 'confirmed' | 'flagged' | null
+        activeTokenCol: null
+      };
+
+      const verifyCheck = document.getElementById('verifyMarathiCheck');
+      const verifyBar = document.getElementById('verifyBar');
+      const globalStatusPill = document.getElementById('globalStatusPill');
+      const globalStatusText = document.getElementById('globalStatusText');
+
+      const cardMm1 = document.getElementById('cardMismatch1');
+      const cardMm2 = document.getElementById('cardMismatch2');
+      const mm1Badge = document.getElementById('mm1Badge');
+      const mm2Badge = document.getElementById('mm2Badge');
+      const panCardBadge = document.getElementById('panCardBadge');
+      const msebCardBadge = document.getElementById('msebCardBadge');
+      const docCardPan = document.getElementById('docCardPan');
+      const docCardMseb = document.getElementById('docCardMseb');
+
+      const gateExcerpt = document.getElementById('gateExcerpt');
+      const gateExcerptStatus = document.getElementById('gateExcerptStatus');
+      const gateMm1 = document.getElementById('gateMm1');
+      const gateMm1Status = document.getElementById('gateMm1Status');
+      const gateMm2 = document.getElementById('gateMm2');
+      const gateMm2Status = document.getElementById('gateMm2Status');
+
+      const btnDownloadPacket = document.getElementById('btnDownloadPacket');
+      const btnExportDeficiency = document.getElementById('btnExportDeficiency');
+      const exportHint = document.getElementById('exportHint');
+      const canonicalSelect = document.getElementById('canonicalSelect');
+      const manifestPreview = document.getElementById('manifestPreview');
+      const manifestTitle = document.getElementById('manifestTitle');
+      const manifestFilename = document.getElementById('manifestFilename');
+      const manifestJson = document.getElementById('manifestJson');
+
+      function updateCardVisual(decision, cardEl, badgeEl, docCardEl, docBadgeEl, mismatchLabel) {
+        cardEl.classList.remove('state-confirmed', 'state-flagged');
+        docCardEl.classList.remove('variance', 'resolved-ok', 'resolved-flag');
+
+        if (decision === 'confirmed') {
+          cardEl.classList.add('state-confirmed');
+          badgeEl.className = 'doc-badge badge-ok';
+          badgeEl.textContent = 'CONFIRMED';
+          docCardEl.classList.add('resolved-ok');
+          docBadgeEl.className = 'doc-badge badge-ok';
+          docBadgeEl.textContent = 'VERIFIED';
+        } else if (decision === 'flagged') {
+          cardEl.classList.add('state-flagged');
+          badgeEl.className = 'doc-badge badge-flag';
+          badgeEl.textContent = 'FLAGGED';
+          docCardEl.classList.add('resolved-flag');
+          docBadgeEl.className = 'doc-badge badge-flag';
+          docBadgeEl.textContent = 'FLAGGED';
+        } else {
+          badgeEl.className = 'doc-badge badge-warn';
+          badgeEl.textContent = 'PENDING';
+          docCardEl.classList.add('variance');
+          docBadgeEl.className = 'doc-badge badge-warn';
+          docBadgeEl.textContent = mismatchLabel;
+        }
+      }
+
+      function updateGateRow(rowEl, statusEl, value, trueText) {
+        rowEl.classList.remove('done', 'flagged');
+        if (value === true || value === 'confirmed') {
+          rowEl.classList.add('done');
+          statusEl.textContent = trueText || '[CONFIRMED]';
+        } else if (value === 'flagged') {
+          rowEl.classList.add('flagged');
+          statusEl.textContent = '[FLAGGED]';
+        } else {
+          statusEl.textContent = rowEl === gateExcerpt ? '[REQUIRED]' : '[UNRESOLVED]';
+        }
+      }
+
+      function renderUI() {
+        verifyBar.classList.toggle('verified', state.marathiVerified);
+
+        updateCardVisual(state.mm1, cardMm1, mm1Badge, docCardPan, panCardBadge, 'MISMATCH #1');
+        updateCardVisual(state.mm2, cardMm2, mm2Badge, docCardMseb, msebCardBadge, 'MISMATCH #2');
+
+        document.getElementById('btnConfirm1').classList.toggle('active', state.mm1 === 'confirmed');
+        document.getElementById('btnFlag1').classList.toggle('active', state.mm1 === 'flagged');
+        document.getElementById('btnConfirm2').classList.toggle('active', state.mm2 === 'confirmed');
+        document.getElementById('btnFlag2').classList.toggle('active', state.mm2 === 'flagged');
+
+        updateGateRow(gateExcerpt, gateExcerptStatus, state.marathiVerified, '[VERIFIED]');
+        updateGateRow(gateMm1, gateMm1Status, state.mm1, '[CONFIRMED]');
+        updateGateRow(gateMm2, gateMm2Status, state.mm2, '[CONFIRMED]');
+
+        const completedCount =
+          (state.marathiVerified ? 1 : 0) +
+          (state.mm1 !== null ? 1 : 0) +
+          (state.mm2 !== null ? 1 : 0);
+
+        const anyFlagged = state.mm1 === 'flagged' || state.mm2 === 'flagged';
+        const allConfirmed =
+          state.marathiVerified &&
+          state.mm1 === 'confirmed' &&
+          state.mm2 === 'confirmed';
+
+        globalStatusPill.classList.remove('ready', 'flagged');
+        if (allConfirmed) {
+          globalStatusPill.classList.add('ready');
+          globalStatusText.textContent = 'Compliant · Ready for Packet Export';
+        } else if (anyFlagged) {
+          globalStatusPill.classList.add('flagged');
+          globalStatusText.textContent = 'Hold · Discrepancy Flagged for Query';
+        } else {
+          globalStatusText.textContent = completedCount + ' of 3 verification steps complete';
+        }
+
+        btnDownloadPacket.disabled = !allConfirmed;
+        btnExportDeficiency.classList.toggle('visible', anyFlagged && completedCount === 3);
+
+        if (allConfirmed) {
+          exportHint.textContent = 'All 3 portal documents reconciled. Click above to export the compliant packet.';
+        } else if (anyFlagged) {
+          exportHint.textContent =
+            'Flagged mismatches block compliant packet issuance. Confirm matches or export a deficiency query.';
+        } else {
+          exportHint.textContent =
+            'Verify the Marathi excerpt and confirm both name discrepancies to enable compliant packet export.';
+        }
+      }
+
+      verifyCheck.addEventListener('change', function (e) {
+        state.marathiVerified = e.target.checked;
+        renderUI();
+      });
+
+      document.querySelectorAll('.btn-decision').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-target');
+          const action = btn.getAttribute('data-action');
+          if (target === '1') {
+            state.mm1 = action;
+          } else if (target === '2') {
+            state.mm2 = action;
+          }
+          renderUI();
+        });
+      });
+
+      // Interactive column highlight in token matrix
+      document.querySelectorAll('.tm-token').forEach(function (cell) {
+        cell.addEventListener('click', function () {
+          const col = cell.getAttribute('data-col');
+          state.activeTokenCol = state.activeTokenCol === col ? null : col;
+          document.querySelectorAll('.tm-token').forEach(function (c) {
+            c.classList.toggle('highlight-col', c.getAttribute('data-col') === state.activeTokenCol);
+          });
+        });
+      });
+
+      function triggerPacketExport(packetType) {
+        const payload = {
+          case_id: 'KYC-PNQ-411038',
+          packet_status: packetType === 'compliant' ? 'COMPLIANT_VERIFIED' : 'DEFICIENCY_FLAGGED',
+          exported_at_utc: new Date().toISOString(),
+          canonical_identity: {
+            resolved_name: canonicalSelect.value,
+            premises: 'Flat 402, Pune 411038'
+          },
+          documents: [
+            {
+              type: 'AADHAAR_UIDAI',
+              extracted_name: 'RAMESH K. PATIL',
+              role: 'ANCHOR'
+            },
+            {
+              type: 'PAN_ITD',
+              extracted_name: 'RAMESH KRISHNAO PATIL',
+              adjudication: state.mm1,
+              reviewer_note: document.getElementById('mm1Note').value.trim()
+            },
+            {
+              type: 'MSEB_UTILITY_BILL',
+              file_spec: '242 KB PDF',
+              extracted_name_mr: 'पाटील रमेश कृष्णा',
+              transliterated_name: 'Patil Ramesh Krishna',
+              address: 'Flat 402, Pune 411038',
+              marathi_excerpt_verified: state.marathiVerified,
+              adjudication: state.mm2,
+              reviewer_note: document.getElementById('mm2Note').value.trim()
+            }
+          ]
+        };
+
+        const jsonText = JSON.stringify(payload, null, 2);
+        const filename =
+          packetType === 'compliant'
+            ? 'compliant_packet_PNQ411038.json'
+            : 'deficiency_query_PNQ411038.json';
+
+        manifestTitle.textContent =
+          packetType === 'compliant'
+            ? '✓ COMPLIANT PACKET EXPORTED'
+            : '⚑ DEFICIENCY QUERY EXPORTED';
+        manifestFilename.textContent = filename;
+        manifestJson.textContent = jsonText;
+        manifestPreview.classList.add('open');
+
+        try {
+          const blob = new Blob([jsonText], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1500);
+        } catch (err) {
+          // Blob preview remains visible in manifestPreview
+        }
+      }
+
+      btnDownloadPacket.addEventListener('click', function () {
+        if (!btnDownloadPacket.disabled) {
+          triggerPacketExport('compliant');
+        }
+      });
+
+      btnExportDeficiency.addEventListener('click', function () {
+        triggerPacketExport('deficiency');
+      });
+
+      renderUI();
+    })();
+  </script>
+</body>
+</html>

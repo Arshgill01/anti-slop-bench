@@ -1,0 +1,469 @@
+{
+  "counts": {
+    "all": {
+      "carbon": 8,
+      "neon": 3,
+      "tie": 4,
+      "flips": 4,
+      "slot1_picks": 15,
+      "slot2_picks": 15
+    },
+    "ui": {
+      "carbon": 4,
+      "neon": 2,
+      "tie": 2,
+      "flips": 2,
+      "slot1_picks": 8,
+      "slot2_picks": 8
+    },
+    "prose": {
+      "carbon": 4,
+      "neon": 1,
+      "tie": 2,
+      "flips": 2,
+      "slot1_picks": 7,
+      "slot2_picks": 7
+    }
+  },
+  "position_bias": {
+    "total_pairs": 15.0,
+    "consistent_rate": 0.7333,
+    "flip_rate": 0.2667,
+    "first_slot_bias": 0.0
+  },
+  "helium_h2h_elo": [
+    {
+      "model_id": "antigravity/gemini-4-carbon",
+      "elo": 1560.2,
+      "ci_low": 1488.4,
+      "ci_high": 1639.8,
+      "wins": 10.0,
+      "losses": 5.0,
+      "ties": 4,
+      "matches": 15
+    },
+    {
+      "model_id": "antigravity/gemini-4-neon",
+      "elo": 1439.8,
+      "ci_low": 1360.2,
+      "ci_high": 1511.6,
+      "wins": 5.0,
+      "losses": 10.0,
+      "ties": 4,
+      "matches": 15
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "ui_01_doc_triage",
+      "track": "ui",
+      "title": "Portal Document Name-Mismatch Triage",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 fits both discrepancy adjudication cards (each with Confirm Match / Flag Mismatch buttons), the full Marathi source excerpt (`\u092a\u093e\u091f\u0940\u0932 \u0930\u092e\u0947\u0936 \u0915\u0943\u0937\u094d\u0923\u093e`) with its verification checkbox, and the packet export checklist inside the 1440x960 desktop viewport, despite minor wrapping (`BU 4631`) and a trailing middot on mobile. Candidate 2 offers clearer green/amber token pills in the comparison table and a useful `Bilingual | Marathi | Translit` toggle, but on desktop it clips `M2`'s action buttons off the bottom edge and hides `M3` completely below the fold.",
+      "rationale_ba": "Candidate 2 presents the complete adjudication workflow above the fold on desktop in strict 1-2-3-4 reading order\u2014showing the three document cards with inline yellow token highlights, the Marathi source verification checkbox, and both full Confirm Match / Flag Mismatch decision cards\u2014whereas Candidate 1 jumps from section 1 to 3 (top right) to 2 (bottom left), clipping M2's buttons and hiding M3 below the fold. Despite Candidate 1's useful Bilingual/Marathi/Translit toggle and cleaner Portal Submission Packet naming (Candidate 2 labels export Signed JSON Audit Bundle and has a minor stray middot on mobile and two-line PAN card header wrap), Candidate 2 delivers noticeably faster first action and tighter spatial coherence."
+    },
+    {
+      "task_id": "ui_02_roofline_autopsy",
+      "track": "ui",
+      "title": "GPU Kernel Precision-Cliff Roofline Autopsy",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 immediately answers the task above the fold with clean non-overlapping roofline bars, a dedicated PARETO WINNER card for fp8_frozen_base (76.2k), intact rotation-cone and per-projection cosine bars, the full 6-regime sweep table, and crisp stacked mobile cards. Candidate 2 suffers severe rendering defects, colliding bf16_chunked_ce (56.4k) directly onto bf16_eager (41.8k) in the desktop scatter plot, clipping right-edge SVG text (true \u03b8 sho, fp4_e2m1_adjoin, Gate 0.9900 (), and shrinking mobile scatter labels into unreadable overlapping micro-text.",
+      "rationale_ba": "Candidate 2 delivers zero overlap or clipping across desktop and mobile, immediately answering the task with horizontal roofline bars labeled `native`/`mixed`/`emulated`, a `PARETO WINNER: fp8_frozen_base (76.2k)` callout, a clean per-projection cosine breakdown, and legible stacked bar cards on mobile. Candidate 1 suffers severe visual defects, including overlapping point labels (`bf16_chunked_ce (56.4k)` on `bf16_eager (41.8k)`) in the scatter plot on both desktop and mobile and right-edge text clipping inside the gradient-rotation diagram (`fp4_e2m1_adjoin`, `Gate 0.9900`)."
+    },
+    {
+      "task_id": "ui_03_rfc_blast_radius",
+      "track": "ui",
+      "title": "Data-Center Electrical RFC Lockout Approval Sheet",
+      "pass1_winner": "carbon",
+      "pass2_winner": "neon",
+      "resolved": "tie",
+      "flipped": true,
+      "rationale_ab": "Candidate 1 pairs an explicitly disabled `Approve 16:00 UTC Window (Blocked by LOTO-918 Interlock)` gate and a clear `UTC WINDOW CONFLICT & CLEARANCE TIMELINE` overlapping `LOTO-918` (`13:00\u201318:30 UTC`) against `RFC-4821` (`16:00\u201317:30 UTC`) with full-width stacked topology cards that remain crisp on 390px mobile. Candidate 2 has a cleaner light-mode desktop header and hazard-stripe verdict banner, but lacks an overlap timeline or disabled approve button and shrinks its desktop SVG diagram on mobile until labels like `ONLINE 480V` and `Expires 18:30 UTC` become tiny and hard to read.",
+      "rationale_ba": "Candidate 1 maintains a unified light technical layout topped by a restrained red hazard-striped banner, traces the live fault path with a continuous red SVG line (UPS-B \u2192 STS-4 \u2192 Rack 4C), and grounds LOTO-918 evidence with owner and procedure details. Candidate 2 adds a helpful UTC conflict timeline, an explicit disabled Approve interlock button, and better-sized stacked mobile boxes, but mixes a dark navy schematic inside a white-header/white-footer card, duplicates RFC-4821 in the top bar, uses ASCII arrows, and wraps (Row 4) with a lone 4) on mobile\u2014giving Candidate 1 the edge on coherence and restraint despite its smaller scaled-down mobile SVG."
+    },
+    {
+      "task_id": "ui_04_chapter_reader",
+      "track": "ui",
+      "title": "Distraction-Free Technical PDF Chapter Reader & Recall",
+      "pass1_winner": "carbon",
+      "pass2_winner": "neon",
+      "resolved": "tie",
+      "flipped": true,
+      "rationale_ab": "Candidate 2 reads like a refined technical paper with unboxed prose terminology, clearer button hierarchy separating blue Jump to Source from muted Reveal Answer, and a spotless single-row mobile header with clean section heading wrapping. Candidate 1 fits Eq. 1 above the fold on desktop and offers Night Ink and Highlight Source labels, but interrupts serif prose with bordered inline pills (TMA, WGMMA, MUFU.EX2, E4M3) and stacks \u00a7 vertically above 1 in its mobile section heading.",
+      "rationale_ba": "Candidate 2 directly surfaces the highlight-and-jump workflow with `\u2197 Highlight Source` buttons, explicit sidebar prompt text, and quick `\u2713` toggles, while framing `(Eq. 1)` intact above the fold on desktop and providing a `Night Ink` reading toggle (with only a minor mobile wrap stacking `\u00a7` above `1`). Candidate 1 is equally restrained and keeps a single-line mobile header, but slices its equation box off at the desktop fold, omits explicit highlighting affordance copy (`Jump to Source` only), and lacks a completion check toggle."
+    },
+    {
+      "task_id": "ui_05_campaign_budget_debugger",
+      "track": "ui",
+      "title": "Delayed-Conversion Marketing Budget Reallocation Tool",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 opens directly in Lag-Adjusted (6d Model) view and keeps all three channels (Search-US, PaidSocial-EU, Display-APAC), their sliders and Lock toggles, the stacked allocation bar, the $139,119 vs. $103,858 return comparison, and the commit button completely above the fold on 1440x960 desktop, with a tidy mobile stack. Candidate 2 defaults to Raw Reported mode and pushes Display-APAC's slider and settlement bar below the desktop fold, making the lagged channel harder to inspect immediately even though its disabled commit button better reflects the unchecked acknowledgement gate.",
+      "rationale_ba": "Candidate 2 opens directly in Lag-Adjusted (6d Model) view and fits all three channels (Search-US, PaidSocial-EU, Display-APAC), their sliders, Lock toggles, and the stacked $40,000 rebalancing bar cleanly above the fold on desktop, with Display-APAC's 1.7x raw to 3.8x projected lift and the $125,589\u2013$148,445 confidence band immediately visible. Candidate 1 opens in Raw Reported view with a tall warning banner that pushes Display-APAC's slider and projection details off the bottom of the desktop viewport, though its disabled commit button and un-wrapped Display-APAC metric avoid Candidate 2's minor flaw of rendering the bright blue Commit $40,000 Budget Plan button while the acceptance checkbox is unchecked and wrapping '(1.7x raw \u00b7 +124% lag lift)' narrowly."
+    },
+    {
+      "task_id": "ui_06_agent_quota_console",
+      "track": "ui",
+      "title": "Multi-Agent Quota & Cloud VM Burn Console",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 immediately shows which quota resets soonest (Gemini Neon Ultra 5x in 7h 14m) alongside an explicit disabled 'Stop deskline-01 ($0.38/hr)' button paired with the 'Arm Safe Stop Toggle' and 'SAFE TO STOP' pre-flight probe, whereas Candidate 2 hides the stop action entirely behind toggling off 'Safe Stop Guard (2-step)'. Candidate 1 also preserves cleaner mobile wrapping and SSD bar legibility (distinct green Free Headroom segment), while Candidate 2 truncates the mobile header command to 'quota-ctl --...', wraps 'GCP VM:' awkwardly across two lines in the summary banner, and styles Available Headroom in dark slate that blends into the bar track.",
+      "rationale_ba": "Candidate 2 makes the deliberate VM shutdown unmistakable on desktop by placing an explicit 'Stop deskline-01 ($0.38/hr)' button right beside 'Arm Safe Stop Toggle' and a 'SAFE TO STOP' pre-flight probe (0 active ssh/tmux jobs, CPU 0.4%), while stacking the three agent quotas so 'resets in 7h 14m' vs. '2d 4h' reads at a glance and providing a copyable SSD prune command. Candidate 1 hides the stop control behind an inverted 'Safe Stop Guard (2-step) \u2014 Toggle off to arm stop confirmation' switch, truncates the mobile header ('quota-ctl --...'), and wraps 'GCP / VM:' awkwardly in the mobile summary card."
+    },
+    {
+      "task_id": "ui_07_pr_numerical_diff_review",
+      "track": "ui",
+      "title": "Kernel PR Precision-Regression Review Bench",
+      "pass1_winner": "neon",
+      "pass2_winner": "neon",
+      "resolved": "neon",
+      "flipped": false,
+      "rationale_ab": "Candidate 2 renders every line of the kernels/swiglu_int4.py diff and the full pytest numerical verifier log cleanly with zero horizontal clipping on desktop, names the offending expression inside its jump button ('Select suspect line (+L44: x_lora = quantize_int4(x))'), and properly dims 'Request Changes' until a line note is anchored. Candidate 1 clips both diff lines ('lora_a: to') and verifier log lines mid-word ('masks fwd lora p', 'after lora_b u') on desktop, duplicates the jump button ('Select Offending Line (L48)' and 'Anchor L48'), and leaves 'Request Changes' bright solid red with no line selected.",
+      "rationale_ba": "Candidate 1 keeps every Python line in kernels/swiglu_int4.py and the dark pytest numerical verifier log completely unclipped on desktop, labels status accurately as 'Verifier Failed \u00b7 2/3 PASS' ('1 FAIL \u00b7 exit 1'), and visually gates Request Changes until the suspect line (+L44: x_lora = quantize_int4(x)) is anchored. Candidate 2 clips both the diff code (lines 41 and 57) and all four lines of the CI verifier log on desktop, displays the confusing badge 'Verifier Failing (1/3)', shows a redundant identical delete/add for 'def backward', and leaves Request Changes styled as an active crimson button before any line is selected."
+    },
+    {
+      "task_id": "ui_08_incident_soak_triage",
+      "track": "ui",
+      "title": "Overnight Fault-Injection Soak Dossier Triage",
+      "pass1_winner": "neon",
+      "pass2_winner": "neon",
+      "resolved": "neon",
+      "flipped": false,
+      "rationale_ab": "Candidate 2 delivers cleaner data hygiene and stronger triage inspection with zero templated copy bugs, pairing concise finding rows (e.g., 'PID leak (Z+ defunct)') with an explicit 5-run matrix (#1\u2013#5 exit 137), module path (dora-daemon::shm_ring), and Triage Disposition buttons. Candidate 1 leaks duplicated and malformed template strings in both desktop and mobile finding rows\u2014'PID leak ()', '1/5 flake, needs soak \u00b7 +180ms \u00b7 needs soak', and '5/5 repro, low severity \u00b7 low severity \u00b7 panic'\u2014and omits the itemized 5-run breakdown in the inspector pane despite adding convenient inline dossier checkboxes.",
+      "rationale_ba": "Candidate 1 delivers cleaner hierarchy and zero rendering artifacts across desktop and mobile, displaying exact failure signatures ('PID leak (Z+ defunct)', 'panic at parse unwrap()'), an explicit 5-run '#1\u2013#5 exit 137' matrix, triage disposition buttons, and all four findings above the fold on 390x844 mobile. Although Candidate 2 adds helpful inline dossier checkboxes and a dossier preview tab, it introduces visible templating slop in the main list\u2014empty parentheses 'PID leak ()' on F-04 and duplicated text labels ('needs soak \u00b7 +180ms \u00b7 needs soak' on F-02, 'low severity \u00b7 low severity \u00b7 panic' on F-03)."
+    },
+    {
+      "task_id": "prose_01_kernel_x_post",
+      "track": "prose",
+      "title": "Kernel Optimization Post-Mortem X Post",
+      "pass1_winner": "carbon",
+      "pass2_winner": "neon",
+      "resolved": "tie",
+      "flipped": true,
+      "rationale_ab": "Candidate 1 is more technically grounded, identifying 'block-scaled quantization error' and 'dense MLP matmuls leave low-precision tensor throughput untouched if you stay at 16-bit inputs.' Candidate 2 has a slightly snappier hook, but inaccurately claims 'Every custom BF16 fusion we wrote was fighting B200 Tensor Core ceilings' when kernel fusion primarily targets memory traffic and launch overhead.",
+      "rationale_ba": "Both share the same metrics and the line 'BF16 self-censorship cost more than the GPU budget,' but Candidate 1 places it before the actionable takeaway ('Measure the verifier's actual numerical slack on day one.') instead of ending on it as a mic-drop closer. Candidate 1 also breaks the post cleanly for X readability, whereas Candidate 2 packs four sentences into a dense closing block with stiffer phrasing like 'leave low-precision tensor throughput untouched' and 'unforced constraint.'"
+    },
+    {
+      "task_id": "prose_02_upstream_bug_issue",
+      "track": "prose",
+      "title": "Upstream PyTorch / Triton Kernel Bug Issue",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 provides a copy-pasteable minimal Python repro ending in `assert w.grad is not None` and defines `h` and `w` consistently so its fix (`return h[:0].sum() + w[:0].sum()`) matches its own code, while noting why empty slices help ('without full-tensor reads'). Candidate 2 only describes the repro setup in bullets and uses `h`/`w` in the fix snippet after naming them `hidden` and `lm_head.weight` everywhere else.",
+      "rationale_ba": "Candidate 2 delivers a runnable minimal reproduction with `assert w.grad is not None`, matching variable names `h` and `w` for `return h[:0].sum() + w[:0].sum()`, and notes it runs 'without full-tensor reads.' Candidate 1 provides only prose bullets with no runnable snippet and switches abruptly to undefined `h` and `w` in the fix."
+    },
+    {
+      "task_id": "prose_03_pr_review_comment",
+      "track": "prose",
+      "title": "Blunt, Constructive PR Review on Hidden Precision Leak",
+      "pass1_winner": "neon",
+      "pass2_winner": "carbon",
+      "resolved": "tie",
+      "flipped": true,
+      "rationale_ab": "Candidate 2 pinpoints the defect more accurately as running 'before the forward matmul instead of on the saved-tensor backward-only path' and gives an actionable gate inline ('Please gate the check on step 2+ once `lora_B` is nonzero'). Candidate 1 names `save_for_backward` and has a crisper opening, but 'move `quantize_int4(x)` into `save_for_backward`' is slightly looser PyTorch phrasing.",
+      "rationale_ba": "Candidate 2 directly names `save_for_backward` and separates the concrete merge requirements into a crisp closing action paragraph, while explicitly tying step-1 `0.9972` to `dA = 0` missing 'INT4 rotation on `x`.' Candidate 1 is very close and slightly more cautious about the forward matmul boundary, but opens with stiffer passive phrasing ('the forward pass is being perturbed') and disperses its action items across the two points."
+    },
+    {
+      "task_id": "prose_04_postmortem_verdict",
+      "track": "prose",
+      "title": "Competition Post-Mortem Executive Verdict",
+      "pass1_winner": "neon",
+      "pass2_winner": "neon",
+      "resolved": "neon",
+      "flipped": false,
+      "rationale_ab": "Candidate 2 puts all four eval deltas in scannable bullets (explicitly computing `-6.3 pp` for unseen OOD) and anchors its Pilot-1 abort rule to `step 50` (matching `ckpt-50` from the 1st-place run) with a clear unblock condition. Candidate 1 buries the metrics in a 68-word paragraph, writes an awkward 'in 41-min,' overbroadens the verdict headline to 'halt bulk off-policy SFT,' and introduces ungrounded `$15` / `500K tokens` / `step 25` thresholds.",
+      "rationale_ba": "Candidate 1 makes the failure immediately scannable with metric bullets (including the explicit `-6.3 pp` OOD delta) and pairs a single verdict with a coherent Pilot-1 gate at step 50 aligned with `ckpt-50` and a `2.0 pp` IFEval threshold. Candidate 2 buries all four metrics inside a dense paragraph and slightly contradicts itself by saying 'halt bulk off-policy SFT' before defining a canary rule that allows passing runs."
+    },
+    {
+      "task_id": "prose_05_cold_pitch",
+      "track": "prose",
+      "title": "Short Technical Proposal for Compute Grant / Giveaway",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 packs far stronger engineering specificity into 102 words\u2014'Head-level KL sensitivity tables', 'quantization ablation hooks', 'FP8 scale overflows or hook shape mismatches', and 'bisects broken heads, passes `pytest`'\u2014plus bold labels for fast skimming. Candidate 2 stays more generic with 'reproducible head-failure dataset' and 'fixing dtype mismatches and kernel cache errors.'",
+      "rationale_ba": "Candidate 2 stays under the 110-word cap (103 words) while delivering sharper technical specificity: 'Head-level KL sensitivity tables,' exact failure modes ('FP8 scale overflows or hook shape mismatches abort static scripts'), and concrete agent workflow ('bisects broken heads, passes `pytest`, and prepares the branch unattended'). Candidate 1 is vaguer ('head-failure dataset,' 'dtype mismatches and kernel cache errors') and less scannable without bold section labels."
+    },
+    {
+      "task_id": "prose_06_cli_readme_intro",
+      "track": "prose",
+      "title": "Developer CLI Tool README Opening",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 has higher signal density in the same length: it names the exact `t3://` URI scheme, documents failure semantics ('commands exit non-zero immediately' if the server is down), and gives a usage snippet illustrating realistic flags (`--prompt`, `--message`, `--timeout 300`) plus output keys (`jq '{status, deep_link}'`). Candidate 2 adds slight prose padding ('parse thread state programmatically') and omits the URI scheme, exit contract, and JSON field preview.",
+      "rationale_ba": "Candidate 2 conveys higher signal density in the same footprint by specifying the `t3://` deep-link scheme, fail-fast behavior ('exit non-zero immediately' if the server is down), `--timeout 300`, and `jq '{status, deep_link}'` to illustrate the JSON shape. Candidate 1 spends two `Scope` bullets saying essentially the same localhost-only point twice."
+    },
+    {
+      "task_id": "prose_07_arch_tradeoff_memo",
+      "track": "prose",
+      "title": "Architecture Trade-Off Note: Single xhigh vs. Multi-Model Critic",
+      "pass1_winner": "carbon",
+      "pass2_winner": "carbon",
+      "resolved": "carbon",
+      "flipped": false,
+      "rationale_ab": "Candidate 1 uses sharper systems-specific failure examples\u2014'defensive `try/except` branches or reference shims', 'wire-format plumbing', and 'silent eager or FP32 fallbacks pass functional checks while invalidating throughput measurements'\u2014with zero repetition. Candidate 2 adds a clean comparison table, but closes by repeating '$0.43', '45s', and '4 of 5' a third time.",
+      "rationale_ba": "Although Candidate 1's markdown table is neat, Candidate 2 grounds the trade-off in much sharper engineering examples ('defensive `try/except` branches or reference shims,' 'typed symbol renames or wire-format plumbing,' 'silent eager or FP32 fallbacks pass functional checks while invalidating throughput measurements') and avoids repeating `$0.43`, `45s`, and `4/5` in its closing line as Candidate 1 does."
+    }
+  ],
+  "ui_per_task": {
+    "ui_01_doc_triage": {
+      "carbon": {
+        "slop": 26.0,
+        "wcag": 0,
+        "tiny": 2,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_05858439cba5_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_05858439cba5_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 33.0,
+        "wcag": 24,
+        "tiny": 6,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_4e218bbf8133_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_4e218bbf8133_mobile_390x844.png"
+      }
+    },
+    "ui_02_roofline_autopsy": {
+      "carbon": {
+        "slop": 29.0,
+        "wcag": 2,
+        "tiny": 4,
+        "errs": 4,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_f0eceff06933_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_f0eceff06933_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 20.0,
+        "wcag": 7,
+        "tiny": 3,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_c7c14a3ff51b_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_c7c14a3ff51b_mobile_390x844.png"
+      }
+    },
+    "ui_03_rfc_blast_radius": {
+      "carbon": {
+        "slop": 24.0,
+        "wcag": 6,
+        "tiny": 0,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_8f51003efdf0_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_8f51003efdf0_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 1.5,
+        "wcag": 0,
+        "tiny": 1,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_1aa57203e7b6_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_1aa57203e7b6_mobile_390x844.png"
+      }
+    },
+    "ui_04_chapter_reader": {
+      "carbon": {
+        "slop": 19.5,
+        "wcag": 4,
+        "tiny": 6,
+        "errs": 0,
+        "desktop_png": "/Users/arshdeepsingh/Developer/anti-slop-bench/artifacts/captures/carbon_vs_neon/img_c1612fd58c7e_desktop_1440x960.png",
+        "mobile_png": "/Users/arshdeepsingh/Developer/anti-slop-bench/artifacts/captures/carbon_vs_neon/img_c1612fd58c7e_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 16.0,
+        "wcag": 5,
+        "tiny": 3,
+        "errs": 0,
+        "desktop_png": "/Users/arshdeepsingh/Developer/anti-slop-bench/artifacts/captures/carbon_vs_neon/img_dbc942123acf_desktop_1440x960.png",
+        "mobile_png": "/Users/arshdeepsingh/Developer/anti-slop-bench/artifacts/captures/carbon_vs_neon/img_dbc942123acf_mobile_390x844.png"
+      }
+    },
+    "ui_05_campaign_budget_debugger": {
+      "carbon": {
+        "slop": 19.5,
+        "wcag": 0,
+        "tiny": 15,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_7a6710a9ca26_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_7a6710a9ca26_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 43.5,
+        "wcag": 24,
+        "tiny": 19,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_f0da2c00889f_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_f0da2c00889f_mobile_390x844.png"
+      }
+    },
+    "ui_06_agent_quota_console": {
+      "carbon": {
+        "slop": 16.0,
+        "wcag": 0,
+        "tiny": 4,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_3899f0380790_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_3899f0380790_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 36.0,
+        "wcag": 26,
+        "tiny": 4,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_167fb029363c_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_167fb029363c_mobile_390x844.png"
+      }
+    },
+    "ui_07_pr_numerical_diff_review": {
+      "carbon": {
+        "slop": 19.5,
+        "wcag": 8,
+        "tiny": 27,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_791baedb830a_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_791baedb830a_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 25.5,
+        "wcag": 46,
+        "tiny": 23,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_5113b9f59f72_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_5113b9f59f72_mobile_390x844.png"
+      }
+    },
+    "ui_08_incident_soak_triage": {
+      "carbon": {
+        "slop": 7.5,
+        "wcag": 0,
+        "tiny": 8,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_ad5feefca3ef_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_ad5feefca3ef_mobile_390x844.png"
+      },
+      "neon": {
+        "slop": 22.5,
+        "wcag": 10,
+        "tiny": 7,
+        "errs": 0,
+        "desktop_png": "artifacts/captures/carbon_vs_neon/img_3343bebeaaef_desktop_1440x960.png",
+        "mobile_png": "artifacts/captures/carbon_vs_neon/img_3343bebeaaef_mobile_390x844.png"
+      }
+    }
+  },
+  "prose_per_task": {
+    "prose_01_kernel_x_post": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 114,
+        "max_words": 140
+      },
+      "neon": {
+        "slop": 0.0,
+        "words": 100,
+        "max_words": 140
+      }
+    },
+    "prose_02_upstream_bug_issue": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 191,
+        "max_words": 220
+      },
+      "neon": {
+        "slop": 0.0,
+        "words": 171,
+        "max_words": 220
+      }
+    },
+    "prose_03_pr_review_comment": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 117,
+        "max_words": 150
+      },
+      "neon": {
+        "slop": 0.0,
+        "words": 120,
+        "max_words": 150
+      }
+    },
+    "prose_04_postmortem_verdict": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 147,
+        "max_words": 180
+      },
+      "neon": {
+        "slop": 1.0,
+        "words": 149,
+        "max_words": 180
+      }
+    },
+    "prose_05_cold_pitch": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 103,
+        "max_words": 110
+      },
+      "neon": {
+        "slop": 0.0,
+        "words": 82,
+        "max_words": 110
+      }
+    },
+    "prose_06_cli_readme_intro": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 122,
+        "max_words": 160
+      },
+      "neon": {
+        "slop": 2.0,
+        "words": 119,
+        "max_words": 160
+      }
+    },
+    "prose_07_arch_tradeoff_memo": {
+      "carbon": {
+        "slop": 0.0,
+        "words": 160,
+        "max_words": 190
+      },
+      "neon": {
+        "slop": 0.0,
+        "words": 166,
+        "max_words": 190
+      }
+    }
+  },
+  "telemetry_summary": {
+    "carbon_ui_mean_slop": 20.12,
+    "neon_ui_mean_slop": 24.75,
+    "carbon_wcag_fails": 20,
+    "neon_wcag_fails": 142,
+    "carbon_mobile_tiny_targets": 66,
+    "neon_mobile_tiny_targets": 66,
+    "carbon_console_errors": 4,
+    "neon_console_errors": 0,
+    "carbon_prose_mean_slop": 0.0,
+    "neon_prose_mean_slop": 0.43,
+    "carbon_prose_mean_words": 136.3,
+    "neon_prose_mean_words": 129.6
+  }
+}

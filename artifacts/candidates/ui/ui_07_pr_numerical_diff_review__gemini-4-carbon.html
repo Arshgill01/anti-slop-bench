@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PR #548: Add INT4 SwiGLU activation compression — Numerical Diff Review</title>
+  <style>
+    :root {
+      --bg-page: #F6F8FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F0F3F6;
+      --border-default: #D0D7DE;
+      --border-muted: #E1E6EB;
+
+      --ink-primary: #1F2328;
+      --ink-secondary: #57606A;
+      --ink-code: #1F2328;
+
+      --add-bg: #E6FFEC;
+      --add-gutter: #CCFFD8;
+      --add-ink: #116329;
+
+      --del-bg: #FFEBE9;
+      --del-gutter: #FFD7D5;
+      --del-ink: #CF222E;
+
+      --sel-bg: #FFF8C5;
+      --sel-gutter: #FAE17D;
+      --sel-border: #BF8700;
+
+      --fail-bg: #FFEBE9;
+      --fail-border: #FF8182;
+      --fail-ink: #A40E26;
+
+      --pass-bg: #DAFBE1;
+      --pass-border: #82E596;
+      --pass-ink: #116329;
+
+      --accent-blue: #0969DA;
+      --accent-blue-bg: #DDF4FF;
+      --danger-btn: #CF222E;
+      --danger-btn-hover: #A40E26;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 22px 28px;
+    }
+
+    /* PR Header */
+    .pr-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pr-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .pr-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink-primary);
+    }
+
+    .pr-num {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+
+    .pr-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+    }
+
+    .branch-pill {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: var(--accent-blue-bg);
+      color: #0550AE;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(9, 105, 218, 0.25);
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .status-pill.pending-fail {
+      background: var(--fail-bg);
+      color: var(--fail-ink);
+      border: 1px solid var(--fail-border);
+    }
+
+    .status-pill.changes-requested {
+      background: #CF222E;
+      color: #FFFFFF;
+      border: 1px solid #A40E26;
+    }
+
+    /* Main Review Split Grid */
+    .review-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(340px, 0.95fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      border-radius: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-default);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .file-path {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .diff-stat {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .stat-add { color: var(--add-ink); }
+    .stat-del { color: var(--del-ink); }
+
+    .diff-instruction {
+      padding: 8px 14px;
+      background: #FFFBEB;
+      border-bottom: 1px solid var(--border-muted);
+      font-size: 12.5px;
+      color: #78350F;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Compact Diff Table */
+    .diff-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table.diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .diff-hunk-row td {
+      background: #F0F6FC;
+      color: #0550AE;
+      padding: 5px 12px;
+      font-size: 12px;
+      border-top: 1px solid var(--border-muted);
+      border-bottom: 1px solid var(--border-muted);
+    }
+
+    .diff-row {
+      cursor: pointer;
+    }
+
+    .diff-row:focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: -2px;
+    }
+
+    .diff-row td {
+      padding: 2px 8px;
+      vertical-align: top;
+      white-space: pre;
+    }
+
+    .col-num {
+      width: 38px;
+      min-width: 38px;
+      text-align: right;
+      color: var(--ink-secondary);
+      user-select: none;
+      border-right: 1px solid var(--border-muted);
+      font-size: 11.5px;
+    }
+
+    .col-pin {
+      width: 26px;
+      min-width: 26px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    .pin-icon {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      line-height: 16px;
+      border-radius: 3px;
+      background: var(--accent-blue);
+      color: #FFFFFF;
+      font-size: 12px;
+      opacity: 0;
+      transition: opacity 0.1s ease;
+    }
+
+    .diff-row:hover .pin-icon,
+    .diff-row.selected-line .pin-icon {
+      opacity: 1;
+    }
+
+    .col-sign {
+      width: 20px;
+      min-width: 20px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+    }
+
+    .col-code {
+      width: 100%;
+      color: var(--ink-code);
+      padding-right: 16px;
+    }
+
+    .diff-row.line-add {
+      background: var(--add-bg);
+    }
+    .diff-row.line-add .col-num {
+      background: var(--add-gutter);
+      color: #116329;
+    }
+    .diff-row.line-add .col-sign {
+      color: var(--add-ink);
+    }
+
+    .diff-row.line-del {
+      background: var(--del-bg);
+    }
+    .diff-row.line-del .col-num {
+      background: var(--del-gutter);
+      color: var(--del-ink);
+    }
+    .diff-row.line-del .col-sign {
+      color: var(--del-ink);
+    }
+
+    .diff-row.line-ctx:hover {
+      background: #F6F8FA;
+    }
+
+    .diff-row.selected-line {
+      background: var(--sel-bg) !important;
+      box-shadow: inset 3px 0 0 var(--sel-border);
+    }
+
+    .diff-row.selected-line .col-num {
+      background: var(--sel-gutter) !important;
+      color: #1F2328 !important;
+      font-weight: 700;
+    }
+
+    /* Inline posted review thread inside diff */
+    .inline-thread-row td {
+      white-space: normal;
+      background: #FFFDF5;
+      border-top: 1px solid #F59E0B;
+      border-bottom: 1px solid #F59E0B;
+      padding: 12px 16px;
+      font-family: var(--font-sans);
+    }
+
+    .posted-thread-card {
+      border: 1px solid var(--border-default);
+      border-left: 4px solid var(--danger-btn);
+      background: var(--bg-surface);
+      border-radius: 5px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .posted-thread-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .posted-thread-body {
+      font-size: 13px;
+      color: var(--ink-primary);
+      white-space: pre-wrap;
+      font-family: var(--font-sans);
+    }
+
+    /* Right Column: Attached Verifier Log + Review Composer */
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .verifier-list {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .v-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      border: 1px solid var(--border-default);
+    }
+
+    .v-item.v-pass {
+      background: #F6FEF8;
+      border-color: var(--pass-border);
+    }
+
+    .v-item.v-fail {
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+    }
+
+    .v-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    .v-badge.pass {
+      background: var(--pass-bg);
+      color: var(--pass-ink);
+    }
+
+    .v-badge.fail {
+      background: #CF222E;
+      color: #FFFFFF;
+    }
+
+    .verifier-raw-log {
+      margin: 0 14px 12px;
+      padding: 10px 12px;
+      background: #0D1117;
+      color: #E6EDF3;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      overflow-x: auto;
+    }
+
+    .log-err {
+      color: #FF7B72;
+      font-weight: 700;
+    }
+
+    .log-ok {
+      color: #56D364;
+    }
+
+    /* Review Composer */
+    .composer-body {
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .anchor-box {
+      padding: 8px 11px;
+      border-radius: 5px;
+      border: 1px solid var(--border-default);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .anchor-box.has-line {
+      background: var(--sel-bg);
+      border-color: var(--sel-border);
+    }
+
+    .anchor-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .helper-btn {
+      appearance: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-default);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .helper-btn:hover {
+      background: var(--bg-subtle);
+      border-color: #8C959F;
+    }
+
+    textarea.review-textarea {
+      width: 100%;
+      min-height: 118px;
+      resize: vertical;
+      border: 1px solid var(--border-default);
+      border-radius: 5px;
+      padding: 10px 11px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-primary);
+      background: var(--bg-surface);
+    }
+
+    textarea.review-textarea:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15);
+    }
+
+    .submit-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .btn-request-changes {
+      appearance: none;
+      border: 1px solid #A40E26;
+      background: var(--danger-btn);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 9px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      flex: 1;
+      text-align: center;
+      transition: background 0.12s ease;
+    }
+
+    .btn-request-changes:hover {
+      background: var(--danger-btn-hover);
+    }
+
+    .form-feedback {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fail-ink);
+    }
+
+    .form-feedback.ok {
+      color: var(--pass-ink);
+    }
+
+    @media (max-width: 1040px) {
+      .review-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 10px 10px 22px;
+      }
+      .pr-header {
+        padding: 12px;
+      }
+      h1 {
+        font-size: 16.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- PR Header -->
+    <header class="pr-header">
+      <div class="pr-title-wrap">
+        <div class="pr-title-row">
+          <h1>Add INT4 SwiGLU activation compression</h1>
+          <span class="pr-num">#548</span>
+        </div>
+        <div class="pr-meta-row">
+          <span><strong>@kchen-ml</strong> wants to merge 1 commit into</span>
+          <span class="branch-pill">main</span>
+          <span>from</span>
+          <span class="branch-pill">feat/int4-swiglu-act</span>
+          <span>&middot; commit <code style="font-family:var(--font-mono);">a84f19c</code></span>
+        </div>
+      </div>
+
+      <div id="pr-status-badge" class="status-pill pending-fail" role="status">
+        <span>Verifier Failing (1/3) &middot; Review Required</span>
+      </div>
+    </header>
+
+    <main class="review-grid">
+      <!-- Left Primary Object: Compact Python Autograd Diff -->
+      <section class="panel" aria-label="Pull Request File Diff">
+        <div class="panel-head">
+          <span class="file-path">src/kernels/swiglu_int4.py</span>
+          <span class="diff-stat">
+            <span class="stat-add">+14</span>
+            <span class="stat-del">-4</span>
+          </span>
+        </div>
+
+        <div class="diff-instruction">
+          <span>Click any diff row to anchor an inline review comment on the offending line.</span>
+          <button type="button" class="helper-btn" id="btn-jump-offending">Select Offending Line (L48)</button>
+        </div>
+
+        <div class="diff-scroll-wrap">
+          <table class="diff-table" aria-label="Code diff for src/kernels/swiglu_int4.py">
+            <tbody id="diff-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Right Rail: Verifier Log + Grounded Review Note Composer -->
+      <aside class="right-col" aria-label="Numerical Verifier Log and Review Submission">
+        <!-- Attached Verifier Log -->
+        <section class="panel" aria-labelledby="verifier-heading">
+          <div class="panel-head">
+            <span class="file-path" id="verifier-heading">ci/numerical-verifier &mdash; attached log</span>
+            <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--ink-secondary);">bf16-ref vs int4-act</span>
+          </div>
+
+          <div class="verifier-list">
+            <div class="v-item v-pass">
+              <span><strong>loss_mean &Delta;:</strong> -0.037%</span>
+              <span class="v-badge pass">PASS</span>
+            </div>
+            <div class="v-item v-pass">
+              <span><strong>step1 grad_cos:</strong> 0.9972</span>
+              <span class="v-badge pass">PASS</span>
+            </div>
+            <div class="v-item v-fail">
+              <span><strong>step2 grad_cos:</strong> 0.9211 &lt; 0.990</span>
+              <span class="v-badge fail">FAIL &lt; 0.990</span>
+            </div>
+          </div>
+
+          <pre class="verifier-raw-log">[verifier] seed=42 shape=(4, 2048, 4096) dtype=bfloat16 group_size=64
+[step=1] loss_mean Δ: -0.037% PASS (tol &lt; 0.100%)
+[step=1] step1 grad_cos: 0.9972 PASS (lora_b init ~0 masks fwd lora path)
+<span class="log-err">[step=2] step2 grad_cos: 0.9211 FAIL &lt; 0.990 (lora_a.grad cos=0.8941)</span>
+[diag] forward output diverged at step=2 (+3.84e-2 L2) after lora_b update</pre>
+        </section>
+
+        <!-- Review Composer -->
+        <section class="panel" aria-labelledby="composer-heading">
+          <div class="panel-head">
+            <span class="file-path" id="composer-heading">Submit Line-Anchored Review</span>
+            <span style="font-size:12px;color:var(--ink-secondary);">PR #548</span>
+          </div>
+
+          <div class="composer-body">
+            <div class="anchor-box" id="selected-line-box">
+              <div>
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink-secondary);">Selected Line Anchor</div>
+                <div class="anchor-code" id="selected-line-label">No line selected &mdash; click L48 in diff</div>
+              </div>
+              <button type="button" class="helper-btn" id="btn-select-l48-inline">Anchor L48</button>
+            </div>
+
+            <div class="chip-row">
+              <button type="button" class="helper-btn" id="btn-cite-verifier">+ Cite step2 grad_cos FAIL</button>
+              <button type="button" class="helper-btn" id="btn-insert-fix">+ Draft Backward-Only Fix</button>
+            </div>
+
+            <label for="review-note-input" style="font-size:12px;font-weight:700;color:var(--ink-secondary);">
+              Grounded Review Note
+            </label>
+            <textarea
+              id="review-note-input"
+              class="review-textarea"
+              placeholder="Explain why x_lora = quantize_int4(x) in forward() breaks step2 grad_cos (0.9211 < 0.990) and how to restrict INT4 quantization to backward-only..."
+            ></textarea>
+
+            <div class="submit-row">
+              <button type="button" class="btn-request-changes" id="btn-request-changes">
+                Request Changes
+              </button>
+            </div>
+
+            <div class="form-feedback" id="form-feedback" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const diffLines = [
+        { type: 'hunk', text: '@@ -39,10 +39,20 @@ class Int4SwiGLUFunction(torch.autograd.Function):' },
+        { type: 'ctx', oldN: 39, newN: 39, code: 'class Int4SwiGLUFunction(torch.autograd.Function):' },
+        { type: 'ctx', oldN: 40, newN: 40, code: '    @staticmethod' },
+        { type: 'del', oldN: 41, newN: null, code: '    def forward(ctx, x: torch.Tensor, w_gate: torch.Tensor, w_up: torch.Tensor, lora_a: torch.Tensor, lora_b: torch.Tensor):' },
+        { type: 'del', oldN: 42, newN: null, code: '        ctx.save_for_backward(x, w_gate, w_up, lora_a, lora_b)' },
+        { type: 'del', oldN: 43, newN: null, code: '        lora_out = (x @ lora_a.T) @ lora_b.T' },
+        { type: 'add', oldN: null, newN: 41, code: '    def forward(' },
+        { type: 'add', oldN: null, newN: 42, code: '        ctx, x: torch.Tensor, w_gate: torch.Tensor, w_up: torch.Tensor,' },
+        { type: 'add', oldN: null, newN: 43, code: '        lora_a: torch.Tensor, lora_b: torch.Tensor, compress_bwd: bool = True,' },
+        { type: 'add', oldN: null, newN: 44, code: '    ):' },
+        { type: 'add', oldN: null, newN: 45, code: '        x_packed, x_scale = pack_int4_per_token(x) if compress_bwd else (x, None)' },
+        { type: 'add', oldN: null, newN: 46, code: '        ctx.save_for_backward(x_packed, x_scale, w_gate, w_up, lora_a, lora_b)' },
+        { type: 'add', oldN: null, newN: 47, code: '        ctx.compress_bwd = compress_bwd' },
+        { type: 'add', oldN: null, newN: 48, code: '        x_lora = quantize_int4(x)', isOffending: true },
+        { type: 'add', oldN: null, newN: 49, code: '        lora_out = (x_lora @ lora_a.T) @ lora_b.T' },
+        { type: 'ctx', oldN: 44, newN: 50, code: '        gate = F.silu(F.linear(x, w_gate))' },
+        { type: 'ctx', oldN: 45, newN: 51, code: '        up = F.linear(x, w_up)' },
+        { type: 'ctx', oldN: 46, newN: 52, code: '        return gate * up + lora_out' },
+        { type: 'ctx', oldN: 47, newN: 53, code: '' },
+        { type: 'ctx', oldN: 48, newN: 54, code: '    @staticmethod' },
+        { type: 'del', oldN: 49, newN: null, code: '    def backward(ctx, grad_out: torch.Tensor):' },
+        { type: 'add', oldN: null, newN: 55, code: '    def backward(ctx, grad_out: torch.Tensor):' },
+        { type: 'add', oldN: null, newN: 56, code: '        x_packed, x_scale, w_gate, w_up, lora_a, lora_b = ctx.saved_tensors' },
+        { type: 'add', oldN: null, newN: 57, code: '        x_bwd = unpack_int4_per_token(x_packed, x_scale) if ctx.compress_bwd else x_packed' }
+      ];
+
+      let selectedLineKey = null; // e.g. 'new-48'
+      let selectedLineObj = null;
+      let submittedReview = null;
+
+      const tbody = document.getElementById('diff-tbody');
+      const selectedBox = document.getElementById('selected-line-box');
+      const selectedLabel = document.getElementById('selected-line-label');
+      const noteInput = document.getElementById('review-note-input');
+      const feedbackEl = document.getElementById('form-feedback');
+      const prStatusBadge = document.getElementById('pr-status-badge');
+      const btnSelectInline = document.getElementById('btn-select-l48-inline');
+
+      function lineKeyFor(item, idx) {
+        if (item.newN !== null && item.newN !== undefined) return 'L' + item.newN;
+        if (item.oldN !== null && item.oldN !== undefined) return 'old-L' + item.oldN;
+        return 'idx-' + idx;
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function selectLine(key) {
+        const found = diffLines.find((item, idx) => item.type !== 'hunk' && lineKeyFor(item, idx) === key);
+        if (!found) return;
+        selectedLineKey = key;
+        selectedLineObj = found;
+        feedbackEl.textContent = '';
+        feedbackEl.className = 'form-feedback';
+        renderDiff();
+        updateAnchorUI();
+      }
+
+      function updateAnchorUI() {
+        if (!selectedLineObj) {
+          selectedBox.classList.remove('has-line');
+          selectedLabel.textContent = 'No line selected — click L48 in diff';
+          btnSelectInline.style.display = 'inline-block';
+          return;
+        }
+        selectedBox.classList.add('has-line');
+        const trimmed = selectedLineObj.code.trim() || '(blank line)';
+        const rootTag = selectedLineObj.isOffending ? ' [Offending forward quantize]' : '';
+        selectedLabel.textContent = `${selectedLineKey}: ${trimmed}${rootTag}`;
+        btnSelectInline.style.display = selectedLineKey === 'L48' ? 'none' : 'inline-block';
+      }
+
+      function renderDiff() {
+        tbody.innerHTML = '';
+        diffLines.forEach((item, idx) => {
+          if (item.type === 'hunk') {
+            const tr = document.createElement('tr');
+            tr.className = 'diff-hunk-row';
+            tr.innerHTML = `<td colspan="5">${escapeHtml(item.text)}</td>`;
+            tbody.appendChild(tr);
+            return;
+          }
+
+          const key = lineKeyFor(item, idx);
+          const tr = document.createElement('tr');
+          const rowTypeClass =
+            item.type === 'add' ? 'line-add' : item.type === 'del' ? 'line-del' : 'line-ctx';
+          const isSel = selectedLineKey === key;
+          tr.className = `diff-row ${rowTypeClass}${isSel ? ' selected-line' : ''}`;
+          tr.setAttribute('tabindex', '0');
+          tr.setAttribute('role', 'button');
+          tr.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+          tr.setAttribute('aria-label', `Select line ${key}: ${item.code.trim()}`);
+
+          const sign = item.type === 'add' ? '+' : item.type === 'del' ? '-' : ' ';
+          const oldStr = item.oldN !== null ? item.oldN : '';
+          const newStr = item.newN !== null ? item.newN : '';
+
+          tr.innerHTML = `
+            <td class="col-num">${oldStr}</td>
+            <td class="col-num">${newStr}</td>
+            <td class="col-pin"><span class="pin-icon">+</span></td>
+            <td class="col-sign">${sign}</td>
+            <td class="col-code">${escapeHtml(item.code)}</td>
+          `;
+
+          tr.addEventListener('click', () => selectLine(key));
+          tr.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              selectLine(key);
+            }
+          });
+
+          tbody.appendChild(tr);
+
+          // If review was submitted on this exact line, render inline thread right beneath it
+          if (submittedReview && submittedReview.lineKey === key) {
+            const threadTr = document.createElement('tr');
+            threadTr.className = 'inline-thread-row';
+            threadTr.innerHTML = `
+              <td colspan="5">
+                <div class="posted-thread-card">
+                  <div class="posted-thread-head">
+                    <span><strong>@reviewer</strong> requested changes on <code>src/kernels/swiglu_int4.py:${escapeHtml(submittedReview.lineKey)}</code></span>
+                    <span class="v-badge fail">CHANGES REQUESTED</span>
+                  </div>
+                  <div class="posted-thread-body">${escapeHtml(submittedReview.note)}</div>
+                </div>
+              </td>
+            `;
+            tbody.appendChild(threadTr);
+          }
+        });
+      }
+
+      document.getElementById('btn-jump-offending').addEventListener('click', () => {
+        selectLine('L48');
+        noteInput.focus();
+      });
+
+      btnSelectInline.addEventListener('click', () => {
+        selectLine('L48');
+        noteInput.focus();
+      });
+
+      document.getElementById('btn-cite-verifier').addEventListener('click', () => {
+        if (!selectedLineKey) selectLine('L48');
+        const citation = 'Verifier fails at step2 grad_cos: 0.9211 FAIL < 0.990 (step1 grad_cos: 0.9972 PASS only because lora_b is near zero at step 1, masking forward LoRA quantization error).';
+        if (!noteInput.value.includes('0.9211')) {
+          noteInput.value = noteInput.value.trim()
+            ? noteInput.value.trim() + '\n\n' + citation
+            : citation;
+        }
+        noteInput.focus();
+      });
+
+      document.getElementById('btn-insert-fix').addEventListener('click', () => {
+        if (!selectedLineKey) selectLine('L48');
+        const draft = 'L48 runs `x_lora = quantize_int4(x)` on the forward branch instead of keeping activation compression backward-only. Remove `x_lora = quantize_int4(x)` and compute `lora_out = (x @ lora_a.T) @ lora_b.T` in full BF16 precision during forward(), relying solely on `x_packed, x_scale` saved via `ctx.save_for_backward` for backward().';
+        if (!noteInput.value.includes('x_lora = quantize_int4(x)')) {
+          noteInput.value = noteInput.value.trim()
+            ? draft + '\n\n' + noteInput.value.trim()
+            : draft;
+        }
+        noteInput.focus();
+      });
+
+      document.getElementById('btn-request-changes').addEventListener('click', () => {
+        if (!selectedLineObj) {
+          feedbackEl.className = 'form-feedback';
+          feedbackEl.textContent = 'Select the offending line in the diff first (click L48: x_lora = quantize_int4(x)).';
+          return;
+        }
+
+        const note = noteInput.value.trim();
+        if (note.length < 10) {
+          feedbackEl.className = 'form-feedback';
+          feedbackEl.textContent = 'Write a grounded review note explaining the forward-branch quantization issue before requesting changes.';
+          noteInput.focus();
+          return;
+        }
+
+        submittedReview = {
+          lineKey: selectedLineKey,
+          lineCode: selectedLineObj.code.trim(),
+          note: note
+        };
+
+        prStatusBadge.className = 'status-pill changes-requested';
+        prStatusBadge.innerHTML = '<span>CHANGES REQUESTED &middot; Merge Blocked</span>';
+
+        feedbackEl.className = 'form-feedback ok';
+        feedbackEl.textContent = `Changes requested on PR #548 anchored at ${selectedLineKey}. Inline review comment posted to diff.`;
+        renderDiff();
+      });
+
+      renderDiff();
+      updateAnchorUI();
+    })();
+  </script>
+</body>
+</html>

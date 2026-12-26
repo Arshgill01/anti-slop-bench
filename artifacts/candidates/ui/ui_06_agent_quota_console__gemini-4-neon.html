@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>quota-ctl — Agent Quotas, GCP VM &amp; Local SSD Console</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --chrome: #131720;
+    --pane: #11151d;
+    --pane-alt: #161b26;
+    --border: #242b38;
+    --border-bright: #364154;
+    --ink: #e6edf3;
+    --ink-dim: #9aa7b8;
+    --ink-muted: #6c788a;
+    --green: #4ade80;
+    --green-dim: rgba(74, 222, 128, 0.13);
+    --amber: #fbbf24;
+    --amber-dim: rgba(251, 191, 36, 0.13);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.14);
+    --cyan: #38bdf8;
+    --cyan-dim: rgba(56, 189, 248, 0.13);
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ghostty-style window chrome */
+  .shell-frame {
+    max-width: 1380px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    background: var(--bg);
+  }
+
+  .titlebar {
+    background: var(--chrome);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .titlebar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .lights {
+    display: inline-flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .light {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    opacity: 0.85;
+  }
+
+  .l-r { background: #ef4444; }
+  .l-y { background: #eab308; }
+  .l-g { background: #22c55e; }
+
+  .prompt-title {
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .prompt-title .dim { color: var(--ink-muted); font-weight: 400; }
+  .prompt-title .cyan { color: var(--cyan); }
+
+  .titlebar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--ink-dim);
+  }
+
+  .kbd-hint {
+    padding: 2px 7px;
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    background: var(--pane);
+    color: var(--ink-dim);
+    font-size: 11px;
+  }
+
+  .btn-term {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--pane-alt);
+    border: 1px solid var(--border-bright);
+    border-radius: 5px;
+    padding: 4px 10px;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+  }
+
+  .btn-term:hover {
+    border-color: var(--cyan);
+    background: #1c2331;
+  }
+
+  /* Main content grid */
+  .console-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+  }
+
+  /* Summary alert bar */
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 13px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--pane);
+    font-size: 12px;
+  }
+
+  .status-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .stat-token {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .dot-green { background: var(--green); }
+  .dot-amber { background: var(--amber); }
+  .dot-red { background: var(--red); }
+  .dot-muted { background: var(--ink-muted); }
+
+  /* Panes */
+  .pane {
+    background: var(--pane);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pane-head {
+    background: var(--chrome);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .pane-title {
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pane-title .idx {
+    color: var(--cyan);
+  }
+
+  .pane-meta {
+    color: var(--ink-muted);
+    font-size: 11.5px;
+  }
+
+  /* Agent Quotas Grid */
+  .quota-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .quota-cell {
+    padding: 16px;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+
+  .quota-cell:last-child {
+    border-right: none;
+  }
+
+  .quota-cell:hover {
+    background: #141924;
+  }
+
+  .quota-cell.selected {
+    background: #151c29;
+    box-shadow: inset 0 2px 0 var(--cyan);
+  }
+
+  .q-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .q-name {
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .b-ok { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.3); }
+  .b-warn { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+  .b-crit { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+  .b-idle { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.3); }
+
+  .q-big {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .q-big .unit {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--ink-dim);
+  }
+
+  /* Segmented terminal meter */
+  .seg-bar {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: 2px;
+    height: 10px;
+  }
+
+  .seg {
+    border-radius: 1px;
+    background: #1f2633;
+  }
+
+  .seg.on-green { background: var(--green); }
+  .seg.on-amber { background: var(--amber); }
+  .seg.on-cyan { background: var(--cyan); }
+  .seg.on-red { background: var(--red); }
+
+  .q-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-dim);
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+  }
+
+  /* Lower 2-column split: VM + SSD */
+  .lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .pane-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+
+  /* VM pane */
+  .vm-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .vm-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .vm-spec {
+    font-size: 12px;
+    color: var(--ink-dim);
+    margin-top: 2px;
+  }
+
+  .vm-kv-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kv-box {
+    background: var(--pane-alt);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px 11px;
+  }
+
+  .kv-k {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+  }
+
+  .kv-v {
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .kv-sub {
+    font-size: 11px;
+    color: var(--ink-dim);
+    margin-top: 2px;
+  }
+
+  /* Safe Stop Toggle control */
+  .safe-stop-box {
+    border: 1px solid var(--border-bright);
+    background: #141923;
+    border-radius: 6px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .safe-stop-box.armed {
+    border-color: var(--red);
+    background: rgba(248, 113, 113, 0.07);
+  }
+
+  .safe-stop-box.stopped {
+    border-color: rgba(74, 222, 128, 0.35);
+    background: rgba(74, 222, 128, 0.05);
+  }
+
+  .stop-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .stop-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .stop-title {
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .stop-sub {
+    font-size: 11.5px;
+    color: var(--ink-dim);
+  }
+
+  /* Toggle switch */
+  .toggle-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .switch-btn {
+    position: relative;
+    width: 52px;
+    height: 28px;
+    border-radius: 999px;
+    border: 1px solid var(--border-bright);
+    background: #1e2636;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.18s, border-color 0.18s;
+  }
+
+  .switch-btn .knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ink);
+    transition: transform 0.18s, background 0.18s;
+  }
+
+  .switch-btn.is-running {
+    background: rgba(251, 191, 36, 0.2);
+    border-color: var(--amber);
+  }
+
+  .switch-btn.is-running .knob {
+    transform: translateX(24px);
+    background: var(--amber);
+  }
+
+  .switch-btn.is-stopped {
+    background: #1a212e;
+    border-color: var(--green);
+  }
+
+  .switch-btn.is-stopped .knob {
+    transform: translateX(0);
+    background: var(--green);
+  }
+
+  .confirm-guard {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(248, 113, 113, 0.4);
+  }
+
+  .confirm-guard.visible {
+    display: flex;
+  }
+
+  .cmd-preview {
+    background: #090c10;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    color: var(--cyan);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .guard-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn-danger {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: 1px solid var(--red);
+    background: #b91c1c;
+    color: #ffffff;
+    cursor: pointer;
+  }
+
+  .btn-danger:hover {
+    background: #dc2626;
+  }
+
+  .btn-start {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 5px;
+    border: 1px solid var(--green);
+    background: rgba(74, 222, 128, 0.16);
+    color: var(--green);
+    cursor: pointer;
+  }
+
+  .btn-start:hover {
+    background: rgba(74, 222, 128, 0.25);
+  }
+
+  /* SSD Headroom Pane */
+  .ssd-hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .ssd-big {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--amber);
+  }
+
+  .ssd-total {
+    font-size: 13px;
+    color: var(--ink-dim);
+  }
+
+  .ssd-bar-track {
+    height: 14px;
+    background: #1c222e;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+  }
+
+  .ssd-seg {
+    height: 100%;
+  }
+
+  .ssd-sys { background: #475569; }
+  .ssd-models { background: #38bdf8; }
+  .ssd-cache { background: #f59e0b; }
+  .ssd-free { background: #1e293b; }
+
+  .ssd-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    font-size: 12px;
+  }
+
+  .leg-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-dim);
+  }
+
+  .leg-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .ssd-warn-line {
+    padding: 9px 11px;
+    border-radius: 5px;
+    background: var(--amber-dim);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    color: #fde68a;
+    font-size: 12px;
+  }
+
+  .quick-cmds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* Terminal transcript */
+  .log-pane {
+    background: #090c11;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    overflow: hidden;
+  }
+
+  .log-output {
+    padding: 10px 14px;
+    max-height: 155px;
+    overflow-y: auto;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .log-line {
+    display: flex;
+    gap: 10px;
+    word-break: break-word;
+  }
+
+  .log-ts { color: var(--ink-muted); flex-shrink: 0; }
+  .log-cmd { color: var(--cyan); }
+  .log-ok { color: var(--green); }
+  .log-warn { color: var(--amber); }
+
+  @media (max-width: 960px) {
+    .quota-grid {
+      grid-template-columns: 1fr;
+    }
+    .quota-cell {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .quota-cell:last-child {
+      border-bottom: none;
+    }
+    .lower-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .shell-frame {
+      border-left: none;
+      border-right: none;
+    }
+    .console-body {
+      padding: 12px;
+      gap: 12px;
+    }
+    .titlebar {
+      padding: 10px 12px;
+    }
+    .vm-kv-grid {
+      grid-template-columns: 1fr;
+    }
+    .ssd-legend {
+      grid-template-columns: 1fr;
+    }
+    .kbd-hint {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell-frame">
+  <header class="titlebar">
+    <div class="titlebar-left">
+      <div class="lights" aria-hidden="true">
+        <span class="light l-r"></span>
+        <span class="light l-y"></span>
+        <span class="light l-g"></span>
+      </div>
+      <div class="prompt-title">
+        <span class="cyan">ops@macbook-pro</span><span class="dim">:~/infra $</span> quota-ctl --watch 5s
+      </div>
+    </div>
+
+    <div class="titlebar-right">
+      <span class="kbd-hint">[s] stop vm</span>
+      <span class="kbd-hint">[r] poll</span>
+      <span class="num" id="clockReadout">--:--:-- UTC</span>
+      <button type="button" id="pollBtn" class="btn-term">↻ Poll Now</button>
+    </div>
+  </header>
+
+  <main class="console-body">
+    <!-- Top live summary strip -->
+    <div class="status-strip" role="status" aria-live="polite">
+      <div class="status-items">
+        <span class="stat-token"><span class="dot dot-green"></span>Quotas: <strong>3 active</strong></span>
+        <span class="stat-token" id="topVmStat"><span class="dot dot-amber"></span>GCP VM: <strong>deskline-01 RUNNING (idle 42m · $0.38/hr)</strong></span>
+        <span class="stat-token"><span class="dot dot-amber"></span>Mac SSD: <strong>26 GiB free / 228 GiB (11.4%)</strong></span>
+      </div>
+      <span class="num" style="color:var(--ink-muted);" id="lastPoll">synced just now</span>
+    </div>
+
+    <!-- Pane 1: Agent Quotas -->
+    <section class="pane" aria-label="Agent Quotas">
+      <div class="pane-head">
+        <span class="pane-title"><span class="idx">[01]</span> Agent Quotas &amp; Compute Units</span>
+        <span class="pane-meta" id="quotaInspectMeta">Select a provider to inspect reset schedule</span>
+      </div>
+
+      <div class="quota-grid" id="quotaGrid">
+        <!-- Gemini Neon Ultra 5x -->
+        <article class="quota-cell selected" data-provider="gemini" tabindex="0">
+          <div class="q-top">
+            <span class="q-name">Gemini Neon Ultra 5x</span>
+            <span class="badge b-ok">Healthy</span>
+          </div>
+          <div class="q-big num" style="color:var(--green);">68% <span class="unit">left</span></div>
+          <div class="seg-bar" data-fill="14" data-tone="green" aria-label="68 percent quota remaining"></div>
+          <div class="q-foot">
+            <span>Resets in <strong class="num" style="color:var(--ink);">7h 14m</strong></span>
+            <span class="num" style="color:var(--ink-muted);">window: 24h</span>
+          </div>
+        </article>
+
+        <!-- Codex Astra -->
+        <article class="quota-cell" data-provider="codex" tabindex="0">
+          <div class="q-top">
+            <span class="q-name">Codex Astra</span>
+            <span class="badge b-warn">Watch</span>
+          </div>
+          <div class="q-big num" style="color:var(--amber);">41% <span class="unit">left</span></div>
+          <div class="seg-bar" data-fill="8" data-tone="amber" aria-label="41 percent quota remaining"></div>
+          <div class="q-foot">
+            <span>Resets in <strong class="num" style="color:var(--ink);">2d 4h</strong></span>
+            <span class="num" style="color:var(--ink-muted);">window: 7d</span>
+          </div>
+        </article>
+
+        <!-- Colab Ultra -->
+        <article class="quota-cell" data-provider="colab" tabindex="0">
+          <div class="q-top">
+            <span class="q-name">Colab Ultra</span>
+            <span class="badge b-idle">Idle</span>
+          </div>
+          <div class="q-big num" style="color:var(--cyan);">1,000 <span class="unit">CU balance</span></div>
+          <div class="seg-bar" data-fill="20" data-tone="cyan" aria-label="1000 compute units available"></div>
+          <div class="q-foot">
+            <span>Burn rate <strong class="num" style="color:var(--ink);">0.00/hr</strong></span>
+            <span class="num" style="color:var(--ink-muted);">0 active runtimes</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Lower split: GCP VM & Local Mac SSD -->
+    <div class="lower-grid">
+      <!-- Pane 2: GCP VM -->
+      <section class="pane" aria-label="GCP VM Control">
+        <div class="pane-head">
+          <span class="pane-title"><span class="idx">[02]</span> GCP Compute Instance</span>
+          <span class="pane-meta">proj: lab-prod · us-central1-a</span>
+        </div>
+
+        <div class="pane-body">
+          <div class="vm-header">
+            <div>
+              <div class="vm-name">deskline-01</div>
+              <div class="vm-spec">n2-standard-8 · 8 vCPU · 32 GiB RAM · Debian 12</div>
+            </div>
+            <span id="vmStatusBadge" class="badge b-warn">RUNNING · IDLE 42m</span>
+          </div>
+
+          <div class="vm-kv-grid">
+            <div class="kv-box">
+              <div class="kv-k">Hourly Burn</div>
+              <div class="kv-v num" id="vmHourly" style="color:var(--amber);">$0.38/hr</div>
+              <div class="kv-sub" id="vmHourlySub">CPU util: 0.4%</div>
+            </div>
+            <div class="kv-box">
+              <div class="kv-k">Daily Run Rate</div>
+              <div class="kv-v num" id="vmDaily">$9.12/day</div>
+              <div class="kv-sub" id="vmDailySub">~$273.60/mo if left on</div>
+            </div>
+            <div class="kv-box">
+              <div class="kv-k">Idle Duration</div>
+              <div class="kv-v num" id="vmIdleTime">42m 00s</div>
+              <div class="kv-sub" id="vmIdleWaste">Idle burn: ~$0.27</div>
+            </div>
+          </div>
+
+          <!-- Safe Stop Toggle -->
+          <div id="safeStopBox" class="safe-stop-box">
+            <div class="stop-row">
+              <div class="stop-copy">
+                <span class="stop-title" id="stopTitle">Safe Stop Guard (2-step)</span>
+                <span class="stop-sub" id="stopSub">Toggle off to arm stop confirmation for <code>deskline-01</code></span>
+              </div>
+              <div class="toggle-wrap">
+                <span id="toggleStateText" class="num" style="font-size:12px;font-weight:700;color:var(--amber);">ON</span>
+                <button type="button" id="vmToggleBtn" class="switch-btn is-running" role="switch" aria-checked="true" aria-label="Toggle deskline-01 power state">
+                  <span class="knob"></span>
+                </button>
+              </div>
+            </div>
+
+            <div id="confirmGuard" class="confirm-guard">
+              <div style="font-size:12px;color:#fecaca;">
+                <strong>Confirm graceful stop:</strong> halts <code>deskline-01</code> (n2-standard-8) and stops the <strong>$0.38/hr ($9.12/day)</strong> burn. Boot disk persists.
+              </div>
+              <div class="cmd-preview">$ gcloud compute instances stop deskline-01 --zone=us-central1-a</div>
+              <div class="guard-actions">
+                <button type="button" id="confirmStopBtn" class="btn-danger">Confirm Stop VM</button>
+                <button type="button" id="cancelStopBtn" class="btn-term">Cancel</button>
+                <button type="button" id="copyGcloudBtn" class="btn-term">Copy Command</button>
+              </div>
+            </div>
+
+            <div id="stoppedActions" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px dashed rgba(74,222,128,0.3);">
+              <span style="font-size:12px;color:var(--green);">Instance stopped. Saving <strong>$0.38/hr ($9.12/day)</strong>.</span>
+              <button type="button" id="startVmBtn" class="btn-start">Start deskline-01</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pane 3: Local Mac SSD Headroom -->
+      <section class="pane" aria-label="Local Mac SSD Headroom">
+        <div class="pane-head">
+          <span class="pane-title"><span class="idx">[03]</span> Local Mac SSD Headroom</span>
+          <span class="pane-meta">APFS · /System/Volumes/Data</span>
+        </div>
+
+        <div class="pane-body">
+          <div class="ssd-hero">
+            <div>
+              <span class="ssd-big num" id="ssdFreeText">26 GiB free</span>
+              <span class="ssd-total num"> / 228 GiB</span>
+            </div>
+            <span class="badge b-warn num" id="ssdPctBadge">88.6% USED</span>
+          </div>
+
+          <div class="ssd-bar-track" role="img" aria-label="202 GiB used, 26 GiB free out of 228 GiB">
+            <div class="ssd-seg ssd-sys" style="width:41.2%" title="macOS + Apps: 94 GiB"></div>
+            <div class="ssd-seg ssd-models" style="width:28.1%" title="Weights & Datasets: 64 GiB"></div>
+            <div class="ssd-seg ssd-cache" id="ssdCacheBar" style="width:19.3%" title="Caches & Docker: 44 GiB"></div>
+            <div class="ssd-seg ssd-free" id="ssdFreeBar" style="width:11.4%" title="Free: 26 GiB"></div>
+          </div>
+
+          <div class="ssd-legend">
+            <div class="leg-item">
+              <span class="leg-left"><span class="swatch ssd-sys"></span>macOS &amp; Apps</span>
+              <strong class="num" style="color:var(--ink);">94 GiB</strong>
+            </div>
+            <div class="leg-item">
+              <span class="leg-left"><span class="swatch ssd-models"></span>Models / HF Cache</span>
+              <strong class="num" style="color:var(--ink);">64 GiB</strong>
+            </div>
+            <div class="leg-item">
+              <span class="leg-left"><span class="swatch ssd-cache"></span>Build / Docker / Brew</span>
+              <strong class="num" style="color:var(--ink);" id="cacheGib">44 GiB</strong>
+            </div>
+            <div class="leg-item">
+              <span class="leg-left"><span class="swatch ssd-free" style="border:1px solid var(--border-bright);"></span>Available Headroom</span>
+              <strong class="num" style="color:var(--amber);" id="freeGib">26 GiB</strong>
+            </div>
+          </div>
+
+          <div class="ssd-warn-line" id="ssdWarnBox">
+            <strong>Tight headroom (11.4% free):</strong> Keep ≥ 20 GiB free for APFS swap &amp; Docker image pulls. Inspect caches before downloading checkpoints.
+          </div>
+
+          <div class="quick-cmds">
+            <button type="button" class="btn-term" id="btnDf">Run df -h /</button>
+            <button type="button" class="btn-term" id="btnDu">Inspect Caches</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Pane 4: Live Command Transcript -->
+    <section class="log-pane" aria-label="Console event log">
+      <div class="pane-head">
+        <span class="pane-title"><span class="idx">[04]</span> Ops Transcript</span>
+        <span class="pane-meta">stdout · local session</span>
+      </div>
+      <div class="log-output" id="logOutput" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const PROVIDER_DETAILS = {
+    gemini: "Gemini Neon Ultra 5x — 68% remaining · resets in 7h 14m · burst headroom nominal",
+    codex: "Codex Astra — 41% remaining · resets in 2d 4h · pace slightly above 7-day linear budget",
+    colab: "Colab Ultra — 1,000 CU balance · 0.00/hr active burn · no GPU kernels attached"
+  };
+
+  let vmState = "RUNNING"; // RUNNING | ARMED | STOPPING | TERMINATED
+  let idleSeconds = 42 * 60;
+
+  function pad(n) {
+    return String(n).padStart(2, "0");
+  }
+
+  function nowTs() {
+    const d = new Date();
+    return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+  }
+
+  function appendLog(text, cls) {
+    const out = document.getElementById("logOutput");
+    const row = document.createElement("div");
+    row.className = "log-line";
+    row.innerHTML = `<span class="log-ts num">[${nowTs()}]</span><span class="${cls || ""}">${text}</span>`;
+    out.appendChild(row);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  // Render segmented 20-cell bars
+  function initSegBars() {
+    document.querySelectorAll(".seg-bar").forEach(bar => {
+      const fill = Number(bar.dataset.fill);
+      const tone = bar.dataset.tone;
+      bar.innerHTML = "";
+      for (let i = 0; i < 20; i++) {
+        const seg = document.createElement("span");
+        seg.className = "seg" + (i < fill ? " on-" + tone : "");
+        bar.appendChild(seg);
+      }
+    });
+  }
+
+  function renderVm() {
+    const badge = document.getElementById("vmStatusBadge");
+    const hourly = document.getElementById("vmHourly");
+    const hourlySub = document.getElementById("vmHourlySub");
+    const daily = document.getElementById("vmDaily");
+    const dailySub = document.getElementById("vmDailySub");
+    const idleEl = document.getElementById("vmIdleTime");
+    const wasteEl = document.getElementById("vmIdleWaste");
+    const box = document.getElementById("safeStopBox");
+    const guard = document.getElementById("confirmGuard");
+    const stoppedAct = document.getElementById("stoppedActions");
+    const toggleBtn = document.getElementById("vmToggleBtn");
+    const toggleText = document.getElementById("toggleStateText");
+    const topVmStat = document.getElementById("topVmStat");
+
+    const mins = Math.floor(idleSeconds / 60);
+    const secs = idleSeconds % 60;
+    const waste = (idleSeconds / 3600) * 0.38;
+
+    if (vmState === "RUNNING" || vmState === "ARMED") {
+      badge.className = "badge b-warn";
+      badge.textContent = `RUNNING · IDLE ${mins}m`;
+      hourly.textContent = "$0.38/hr";
+      hourly.style.color = "var(--amber)";
+      hourlySub.textContent = "CPU util: 0.4%";
+      daily.textContent = "$9.12/day";
+      dailySub.textContent = "~$273.60/mo if left on";
+      idleEl.textContent = `${mins}m ${pad(secs)}s`;
+      wasteEl.textContent = `Idle burn: ~$${waste.toFixed(2)}`;
+
+      toggleBtn.className = "switch-btn is-running";
+      toggleBtn.setAttribute("aria-checked", "true");
+      toggleBtn.disabled = false;
+      toggleText.textContent = vmState === "ARMED" ? "ARMED" : "ON";
+      toggleText.style.color = vmState === "ARMED" ? "var(--red)" : "var(--amber)";
+
+      box.className = "safe-stop-box" + (vmState === "ARMED" ? " armed" : "");
+      guard.className = "confirm-guard" + (vmState === "ARMED" ? " visible" : "");
+      stoppedAct.style.display = "none";
+
+      topVmStat.innerHTML = `<span class="dot dot-amber"></span>GCP VM: <strong>deskline-01 RUNNING (idle ${mins}m · $0.38/hr)</strong>`;
+    } else if (vmState === "STOPPING") {
+      badge.className = "badge b-crit";
+      badge.textContent = "STOPPING...";
+      toggleBtn.disabled = true;
+      guard.className = "confirm-guard";
+      toggleText.textContent = "STOPPING";
+      toggleText.style.color = "var(--ink-dim)";
+      topVmStat.innerHTML = `<span class="dot dot-amber"></span>GCP VM: <strong>deskline-01 STOPPING...</strong>`;
+    } else {
+      badge.className = "badge b-ok";
+      badge.textContent = "TERMINATED";
+      hourly.textContent = "$0.00/hr";
+      hourly.style.color = "var(--green)";
+      hourlySub.textContent = "Compute halted";
+      daily.textContent = "$0.00/day";
+      dailySub.textContent = "Disk storage only";
+      idleEl.textContent = "0m 00s";
+      wasteEl.textContent = "Saved $9.12/day";
+
+      toggleBtn.className = "switch-btn is-stopped";
+      toggleBtn.setAttribute("aria-checked", "false");
+      toggleBtn.disabled = false;
+      toggleText.textContent = "OFF";
+      toggleText.style.color = "var(--green)";
+
+      box.className = "safe-stop-box stopped";
+      guard.className = "confirm-guard";
+      stoppedAct.style.display = "flex";
+
+      topVmStat.innerHTML = `<span class="dot dot-green"></span>GCP VM: <strong>deskline-01 TERMINATED ($0.00/hr)</strong>`;
+    }
+  }
+
+  function armOrStartVm() {
+    if (vmState === "RUNNING") {
+      vmState = "ARMED";
+      appendLog("safe-stop guard armed for deskline-01 (awaiting confirmation)", "log-warn");
+      renderVm();
+    } else if (vmState === "ARMED") {
+      vmState = "RUNNING";
+      appendLog("safe-stop guard disarmed; deskline-01 remains RUNNING", "");
+      renderVm();
+    } else if (vmState === "TERMINATED") {
+      startVm();
+    }
+  }
+
+  function executeStopVm() {
+    if (vmState !== "ARMED") return;
+    vmState = "STOPPING";
+    renderVm();
+    appendLog("$ gcloud compute instances stop deskline-01 --zone=us-central1-a", "log-cmd");
+    setTimeout(() => {
+      vmState = "TERMINATED";
+      renderVm();
+      appendLog("Stopping instance(s) deskline-01... done. Status: TERMINATED ($0.00/hr)", "log-ok");
+    }, 550);
+  }
+
+  function startVm() {
+    vmState = "RUNNING";
+    idleSeconds = 0;
+    renderVm();
+    appendLog("$ gcloud compute instances start deskline-01 --zone=us-central1-a", "log-cmd");
+    appendLog("Instance deskline-01 restarted (n2-standard-8 · $0.38/hr)", "log-warn");
+  }
+
+  // Provider selection
+  document.querySelectorAll(".quota-cell").forEach(cell => {
+    function selectCell() {
+      document.querySelectorAll(".quota-cell").forEach(c => c.classList.remove("selected"));
+      cell.classList.add("selected");
+      const key = cell.dataset.provider;
+      document.getElementById("quotaInspectMeta").textContent = PROVIDER_DETAILS[key];
+    }
+    cell.addEventListener("click", selectCell);
+    cell.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectCell();
+      }
+    });
+  });
+
+  // Buttons
+  document.getElementById("vmToggleBtn").addEventListener("click", armOrStartVm);
+  document.getElementById("confirmStopBtn").addEventListener("click", executeStopVm);
+  document.getElementById("cancelStopBtn").addEventListener("click", () => {
+    vmState = "RUNNING";
+    appendLog("stop cancelled by operator", "");
+    renderVm();
+  });
+  document.getElementById("startVmBtn").addEventListener("click", startVm);
+
+  document.getElementById("copyGcloudBtn").addEventListener("click", function () {
+    const cmd = "gcloud compute instances stop deskline-01 --zone=us-central1-a";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(cmd).catch(() => {});
+    }
+    this.textContent = "Copied ✓";
+    appendLog("copied stop command to clipboard", "log-ok");
+    setTimeout(() => { this.textContent = "Copy Command"; }, 1400);
+  });
+
+  document.getElementById("btnDf").addEventListener("click", () => {
+    appendLog("$ df -h /System/Volumes/Data", "log-cmd");
+    appendLog("/dev/disk3s5  228Gi  202Gi  26Gi  89%  /System/Volumes/Data  (headroom < 15%)", "log-warn");
+  });
+
+  document.getElementById("btnDu").addEventListener("click", () => {
+    appendLog("$ du -sh ~/Library/Caches ~/.cache/huggingface ~/.docker", "log-cmd");
+    appendLog("18.4G ~/Library/Caches  |  21.2G ~/.cache/huggingface  |  16.8G ~/.docker/Data", "");
+  });
+
+  document.getElementById("pollBtn").addEventListener("click", () => {
+    document.getElementById("lastPoll").textContent = `synced ${nowTs()} UTC`;
+    appendLog("polled quotas (Gemini 68%, Codex 41%, Colab 1,000 CU), GCP VM, APFS SSD (26 GiB free)", "log-ok");
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+    if (e.key === "s" || e.key === "S") {
+      if (vmState === "RUNNING") armOrStartVm();
+    } else if (e.key === "r" || e.key === "R") {
+      document.getElementById("pollBtn").click();
+    } else if (e.key === "Escape" && vmState === "ARMED") {
+      vmState = "RUNNING";
+      renderVm();
+    }
+  });
+
+  // Live clock & idle ticker
+  function tick() {
+    document.getElementById("clockReadout").textContent = nowTs() + " UTC";
+    if (vmState === "RUNNING" || vmState === "ARMED") {
+      idleSeconds++;
+      renderVm();
+    }
+  }
+
+  initSegBars();
+  document.getElementById("quotaInspectMeta").textContent = PROVIDER_DETAILS.gemini;
+  renderVm();
+  document.getElementById("clockReadout").textContent = nowTs() + " UTC";
+  appendLog("quota-ctl attached: 3 agent quotas loaded, deskline-01 RUNNING (idle 42m), SSD 26/228 GiB free", "log-ok");
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

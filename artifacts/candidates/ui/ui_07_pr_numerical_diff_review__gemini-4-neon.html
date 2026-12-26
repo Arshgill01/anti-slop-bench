@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PR #548: Add INT4 SwiGLU activation compression — Numerical Review</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-subtle: #f8fafc;
+    --border: #d8dee6;
+    --border-strong: #b9c3d0;
+    --ink: #0f172a;
+    --ink-secondary: #475569;
+    --ink-muted: #64748b;
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --add-bg: #e6ffec;
+    --add-num: #ccffd8;
+    --add-ink: #116329;
+    --del-bg: #ffebe9;
+    --del-num: #ffd7d5;
+    --del-ink: #a40e26;
+    --sel-bg: #fef3c7;
+    --sel-border: #d97706;
+    --pass-bg: #dcfce7;
+    --pass-ink: #15803d;
+    --fail-bg: #fee2e2;
+    --fail-ink: #b91c1c;
+    --term-bg: #0f172a;
+    --term-border: #1e293b;
+    --term-ink: #e2e8f0;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Header */
+  .pr-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pr-header-inner {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .pr-title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .pr-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .pr-num {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--ink-muted);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .pr-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .branch-pill {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    padding: 2px 7px;
+    border-radius: 5px;
+    color: var(--ink);
+  }
+
+  .header-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .pill-fail {
+    background: var(--fail-bg);
+    color: var(--fail-ink);
+    border: 1px solid #fecaca;
+  }
+
+  .pill-requested {
+    background: #991b1b;
+    color: #ffffff;
+  }
+
+  /* Main layout */
+  .workspace {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 18px 22px 40px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  /* Diff Card */
+  .diff-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .diff-file-header {
+    background: var(--surface-subtle);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .file-path {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .diff-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+  }
+
+  .stat-add { color: var(--add-ink); font-weight: 700; }
+  .stat-del { color: var(--del-ink); font-weight: 700; }
+
+  .diff-hint {
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--border);
+    padding: 7px 14px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .jump-link {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--accent);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .jump-link:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .diff-scroll {
+    overflow-x: auto;
+    width: 100%;
+  }
+
+  .diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .diff-hunk td {
+    background: #eef4ff;
+    color: #3b5998;
+    padding: 5px 12px;
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .diff-row {
+    cursor: pointer;
+    transition: background 0.1s;
+  }
+
+  .diff-row td {
+    padding: 1px 0;
+    vertical-align: top;
+  }
+
+  .diff-row .ln {
+    width: 42px;
+    min-width: 42px;
+    text-align: right;
+    padding: 1px 8px;
+    color: var(--ink-muted);
+    user-select: none;
+    border-right: 1px solid #e6ebf1;
+    font-size: 11.5px;
+  }
+
+  .diff-row .act-col {
+    width: 26px;
+    min-width: 26px;
+    text-align: center;
+    user-select: none;
+  }
+
+  .comment-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    color: transparent;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .diff-row:hover .comment-trigger,
+  .diff-row.is-selected .comment-trigger,
+  .diff-row.has-note .comment-trigger {
+    background: var(--accent);
+    color: #ffffff;
+  }
+
+  .diff-row .code {
+    padding: 1px 12px 1px 6px;
+    white-space: pre;
+  }
+
+  .diff-row.type-add { background: var(--add-bg); }
+  .diff-row.type-add .ln { background: var(--add-num); color: var(--add-ink); }
+  .diff-row.type-add .sig { color: var(--add-ink); font-weight: 700; }
+
+  .diff-row.type-del { background: var(--del-bg); }
+  .diff-row.type-del .ln { background: var(--del-num); color: var(--del-ink); }
+  .diff-row.type-del .sig { color: var(--del-ink); font-weight: 700; }
+
+  .diff-row:hover {
+    filter: brightness(0.97);
+  }
+
+  .diff-row.is-selected {
+    background: var(--sel-bg) !important;
+    outline: 1px solid var(--sel-border);
+  }
+
+  .diff-row.is-selected .ln {
+    background: #fde68a !important;
+    color: #92400e !important;
+    font-weight: 700;
+  }
+
+  /* Inline composer & saved note rows inside table */
+  .inline-row td {
+    background: #f8fafc;
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-sans);
+  }
+
+  .inline-composer {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  }
+
+  .composer-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .composer-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .chip-label {
+    font-size: 11px;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+
+  .ev-chip {
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .ev-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .note-textarea {
+    width: 100%;
+    min-height: 82px;
+    padding: 9px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    color: var(--ink);
+    resize: vertical;
+  }
+
+  .note-textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+  }
+
+  .composer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .btn {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+
+  .btn:hover {
+    background: var(--surface-subtle);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover {
+    background: #1e40af;
+  }
+
+  .btn-danger {
+    background: #b91c1c;
+    border-color: #991b1b;
+    color: #ffffff;
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 13.5px;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: #991b1b;
+  }
+
+  .btn-danger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Saved inline comment bubble */
+  .saved-note {
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-left: 4px solid #b91c1c;
+    border-radius: 7px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .saved-note-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .saved-note-body {
+    font-size: 13px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .link-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 5px;
+  }
+
+  .link-btn:hover {
+    color: var(--fail-ink);
+    text-decoration: underline;
+  }
+
+  /* Right Column: Verifier Log & Review Decision */
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+
+  .card-head {
+    background: var(--surface-subtle);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  /* Verifier checks */
+  .verifier-list {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  .check-row.is-fail {
+    background: #fef2f2;
+    border-color: #fca5a5;
+  }
+
+  .check-name {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .check-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .check-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+  }
+
+  .cb-pass { background: var(--pass-bg); color: var(--pass-ink); }
+  .cb-fail { background: var(--fail-bg); color: var(--fail-ink); border: 1px solid #f87171; }
+
+  .log-terminal {
+    background: var(--term-bg);
+    color: var(--term-ink);
+    border-top: 1px solid var(--term-border);
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  .t-dim { color: #94a3b8; }
+  .t-pass { color: #4ade80; font-weight: 700; }
+  .t-fail { color: #f87171; font-weight: 700; }
+  .t-warn { color: #fbbf24; }
+
+  /* Review decision card */
+  .decision-body {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .draft-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .draft-item {
+    font-size: 12.5px;
+    padding: 9px 11px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+  }
+
+  .draft-item-line {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fail-ink);
+    margin-bottom: 3px;
+  }
+
+  .empty-guide {
+    padding: 11px 12px;
+    border-radius: 6px;
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #78350f;
+    font-size: 12.5px;
+  }
+
+  .submitted-banner {
+    display: none;
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-left: 4px solid #b91c1c;
+    border-radius: 7px;
+    padding: 13px;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .submitted-banner.visible {
+    display: flex;
+  }
+
+  @media (max-width: 980px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .pr-header-inner,
+    .workspace {
+      padding-left: 12px;
+      padding-right: 12px;
+    }
+    h1, .pr-num {
+      font-size: 16px;
+    }
+    .diff-table {
+      font-size: 11.5px;
+    }
+    .diff-row .ln {
+      width: 34px;
+      min-width: 34px;
+      padding: 1px 5px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="pr-header">
+  <div class="pr-header-inner">
+    <div class="pr-title-block">
+      <div class="pr-title-line">
+        <span class="pr-num">#548</span>
+        <h1>Add INT4 SwiGLU activation compression</h1>
+      </div>
+      <div class="pr-meta">
+        <span>author: <strong>@kchen-ml</strong></span>
+        <span class="branch-pill">feat/int4-swiglu-act → main</span>
+        <span class="mono">commit 9a4f2c1</span>
+      </div>
+    </div>
+
+    <div class="header-status">
+      <span id="prReviewPill" class="pill pill-fail">Verifier Failed · 2/3 PASS</span>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- Left: Interactive Unified Diff -->
+  <section class="diff-card" aria-label="Pull request diff">
+    <div class="diff-file-header">
+      <span class="file-path">kernels/swiglu_int4.py</span>
+      <div class="diff-stats">
+        <span class="stat-add">+14</span>
+        <span class="stat-del">−4</span>
+        <span style="color:var(--ink-muted);">autograd.Function</span>
+      </div>
+    </div>
+
+    <div class="diff-hint">
+      <span>Click any line in the diff to anchor a grounded review note.</span>
+      <button type="button" id="jumpSuspectBtn" class="jump-link">Inspect forward LoRA line (+48) →</button>
+    </div>
+
+    <div class="diff-scroll">
+      <table class="diff-table" id="diffTable">
+        <tbody id="diffBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Right: Attached Numerical Verifier Log & Review Decision -->
+  <aside class="side-stack">
+    <section class="card" aria-label="Attached numerical verifier log">
+      <div class="card-head">
+        <h2 class="card-title">Numerical Verifier Log</h2>
+        <span class="mono" style="font-size:11.5px;color:var(--fail-ink);font-weight:700;">1 FAIL · exit 1</span>
+      </div>
+
+      <div class="verifier-list">
+        <div class="check-row">
+          <span class="check-name">loss_mean Δ</span>
+          <div class="check-right">
+            <span>-0.037%</span>
+            <span class="check-badge cb-pass">PASS</span>
+          </div>
+        </div>
+        <div class="check-row">
+          <span class="check-name">step1 grad_cos</span>
+          <div class="check-right">
+            <span>0.9972</span>
+            <span class="check-badge cb-pass">PASS</span>
+          </div>
+        </div>
+        <div class="check-row is-fail">
+          <span class="check-name">step2 grad_cos</span>
+          <div class="check-right">
+            <span style="color:var(--fail-ink);font-weight:700;">0.9211 &lt; 0.990</span>
+            <span class="check-badge cb-fail">FAIL</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-terminal" aria-label="Verifier stdout">$ pytest tests/num/test_swiglu_int4_parity.py -k grad_cos
+<span class="t-dim">ref=bf16_exact  cand=swiglu_int4  seed=42  lora_r=16</span>
+[check 1/3] loss_mean Δ: -0.037%  (tol ±0.100%)   <span class="t-pass">PASS</span>
+[check 2/3] step1 grad_cos: 0.9972 (>= 0.990)     <span class="t-pass">PASS</span>
+[check 3/3] step2 grad_cos: 0.9211 (&lt; 0.990)      <span class="t-fail">FAIL &lt; 0.990</span>
+<span class="t-warn">diag:</span> forward() LoRA branch diverged after step1 update;
+      max_abs_err(gate_out) = 1.48e-2 (expected &lt; 1e-4 for bf16 fwd)
+      <span class="t-dim">hint: verify quantize_int4() is restricted to backward ctx save</span></div>
+    </section>
+
+    <section class="card" aria-label="Review decision">
+      <div class="card-head">
+        <h2 class="card-title">Review Verdict</h2>
+        <span class="mono" id="noteCountLabel" style="font-size:11.5px;color:var(--ink-muted);">0 line notes</span>
+      </div>
+
+      <div class="decision-body">
+        <div id="draftList" class="draft-list"></div>
+
+        <div id="emptyGuide" class="empty-guide">
+          <strong>Action required:</strong> Select the offending line in <code>kernels/swiglu_int4.py</code> (where <code>x_lora = quantize_int4(x)</code> runs on the forward path) and attach a grounded review note before requesting changes.
+        </div>
+
+        <div>
+          <label for="summaryInput" style="display:block;font-size:12px;font-weight:700;margin-bottom:5px;color:var(--ink-secondary);">
+            Overall review summary (optional)
+          </label>
+          <textarea id="summaryInput" class="note-textarea" style="min-height:66px;" placeholder="e.g., Blocking merge until INT4 quantization is kept backward-only and step2 grad_cos >= 0.990."></textarea>
+        </div>
+
+        <button type="button" id="requestChangesBtn" class="btn btn-danger" disabled>
+          Request Changes
+        </button>
+
+        <div id="submittedBanner" class="submitted-banner" role="status" aria-live="polite">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong style="color:var(--fail-ink);font-size:13.5px;">✕ Changes Requested on PR #548</strong>
+            <span class="mono" id="submittedTime" style="font-size:11.5px;color:var(--ink-secondary);"></span>
+          </div>
+          <div id="submittedDetails" style="font-size:12.5px;color:var(--ink);"></div>
+          <div>
+            <button type="button" id="reopenBtn" class="btn" style="font-size:12px;padding:5px 10px;">Edit Review</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  const DIFF_LINES = [
+    { id: "h1", type: "hunk", text: "@@ -36,14 +36,24 @@ class Int4SwiGLUFunction(torch.autograd.Function):" },
+    { id: "l36", type: "ctx", oldLn: 36, newLn: 36, code: "    @staticmethod" },
+    { id: "l37", type: "ctx", oldLn: 37, newLn: 37, code: "    def forward(ctx, x, w_gate, w_up, w_down, lora_a, lora_b):" },
+    { id: "l38", type: "del", oldLn: 38, newLn: "", code: "        ctx.save_for_backward(x, w_gate, w_up, w_down, lora_a, lora_b)" },
+    { id: "l39", type: "del", oldLn: 39, newLn: "", code: "        gate = F.silu(x @ w_gate.T + (x @ lora_a.T) @ lora_b.T)" },
+    { id: "l40", type: "del", oldLn: 40, newLn: "", code: "        up = x @ w_up.T" },
+    { id: "l41", type: "del", oldLn: 41, newLn: "", code: "        return (gate * up) @ w_down.T" },
+    { id: "l42", type: "add", oldLn: "", newLn: 38, code: "        # Compress saved activation to INT4 for backward pass memory savings" },
+    { id: "l43", type: "add", oldLn: "", newLn: 39, code: "        x_q, x_scale = pack_int4_with_scale(x, group_size=64)" },
+    { id: "l44", type: "add", oldLn: "", newLn: 40, code: "        ctx.save_for_backward(x_q, x_scale, w_gate, w_up, w_down, lora_a, lora_b)" },
+    { id: "l45", type: "add", oldLn: "", newLn: 41, code: "" },
+    { id: "l46", type: "add", oldLn: "", newLn: 42, code: "        # Forward branch should remain full-precision BF16" },
+    { id: "l47", type: "add", oldLn: "", newLn: 43, code: "        up = x @ w_up.T" },
+    { id: "l48", type: "add", oldLn: "", newLn: 44, code: "        x_lora = quantize_int4(x)", suspect: true },
+    { id: "l49", type: "add", oldLn: "", newLn: 45, code: "        lora_delta = (x_lora @ lora_a.T) @ lora_b.T" },
+    { id: "l50", type: "add", oldLn: "", newLn: 46, code: "        gate = F.silu(x @ w_gate.T + lora_delta)" },
+    { id: "l51", type: "add", oldLn: "", newLn: 47, code: "        ctx.save_gate_up = (gate.detach(), up.detach())" },
+    { id: "l52", type: "add", oldLn: "", newLn: 48, code: "        return (gate * up) @ w_down.T" },
+    { id: "l53", type: "ctx", oldLn: 42, newLn: 49, code: "" },
+    { id: "l54", type: "ctx", oldLn: 43, newLn: 50, code: "    @staticmethod" },
+    { id: "l55", type: "ctx", oldLn: 44, newLn: 51, code: "    def backward(ctx, grad_out):" },
+    { id: "l56", type: "add", oldLn: "", newLn: 52, code: "        x_q, x_scale, w_gate, w_up, w_down, lora_a, lora_b = ctx.saved_tensors" },
+    { id: "l57", type: "add", oldLn: "", newLn: 53, code: "        x_bwd = unpack_int4_with_scale(x_q, x_scale)" },
+    { id: "l58", type: "add", oldLn: "", newLn: 54, code: "        return swiglu_lora_bwd(grad_out, x_bwd, w_gate, w_up, w_down, lora_a, lora_b)" }
+  ];
+
+  // Note: line newLn 44 is `x_lora = quantize_int4(x)`
+  let state = {
+    selectedLineId: null,
+    composerText: "",
+    notes: {}, // lineId -> { lineId, lineLabel, code, text }
+    submitted: null
+  };
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getLineMeta(line) {
+    if (line.type === "add") return `+L${line.newLn}`;
+    if (line.type === "del") return `−L${line.oldLn}`;
+    return `L${line.newLn}`;
+  }
+
+  function selectLine(lineId) {
+    if (state.submitted) return;
+    if (state.selectedLineId === lineId) {
+      return;
+    }
+    state.selectedLineId = lineId;
+    state.composerText = state.notes[lineId] ? state.notes[lineId].text : "";
+    render();
+    const ta = document.getElementById("inlineNoteInput");
+    if (ta) {
+      ta.focus();
+      ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+  }
+
+  function saveInlineNote() {
+    const lineId = state.selectedLineId;
+    if (!lineId) return;
+    const ta = document.getElementById("inlineNoteInput");
+    const text = (ta ? ta.value : state.composerText).trim();
+    if (!text) return;
+    const line = DIFF_LINES.find(l => l.id === lineId);
+    state.notes[lineId] = {
+      lineId,
+      lineLabel: getLineMeta(line),
+      code: line.code.trim(),
+      text
+    };
+    state.selectedLineId = null;
+    state.composerText = "";
+    render();
+  }
+
+  function deleteNote(lineId) {
+    if (state.submitted) return;
+    delete state.notes[lineId];
+    render();
+  }
+
+  function renderDiff() {
+    const tbody = document.getElementById("diffBody");
+    tbody.innerHTML = "";
+
+    DIFF_LINES.forEach(line => {
+      if (line.type === "hunk") {
+        const tr = document.createElement("tr");
+        tr.className = "diff-hunk";
+        tr.innerHTML = `<td colspan="4">${esc(line.text)}</td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      const isSelected = state.selectedLineId === line.id;
+      const hasNote = Boolean(state.notes[line.id]);
+      const sig = line.type === "add" ? "+" : line.type === "del" ? "−" : " ";
+
+      const tr = document.createElement("tr");
+      tr.className = `diff-row type-${line.type}${isSelected ? " is-selected" : ""}${hasNote ? " has-note" : ""}`;
+      tr.dataset.lineId = line.id;
+      tr.innerHTML = `
+        <td class="ln">${line.oldLn}</td>
+        <td class="ln">${line.newLn}</td>
+        <td class="act-col">
+          <button type="button" class="comment-trigger" aria-label="Comment on ${getLineMeta(line)}" title="Add review note on ${getLineMeta(line)}">+</button>
+        </td>
+        <td class="code"><span class="sig">${sig}</span>${esc(line.code)}</td>
+      `;
+      tr.addEventListener("click", () => selectLine(line.id));
+      tbody.appendChild(tr);
+
+      // Saved note row (if not currently editing this line)
+      if (hasNote && !isSelected) {
+        const note = state.notes[line.id];
+        const noteTr = document.createElement("tr");
+        noteTr.className = "inline-row";
+        noteTr.innerHTML = `
+          <td colspan="4">
+            <div class="saved-note">
+              <div class="saved-note-head">
+                <span><strong>Review Note</strong> · <span class="mono" style="color:var(--fail-ink);">${esc(note.lineLabel)}</span></span>
+                ${state.submitted ? "" : `<div>
+                  <button type="button" class="link-btn" data-edit="${line.id}">Edit</button>
+                  <button type="button" class="link-btn" data-del="${line.id}">Remove</button>
+                </div>`}
+              </div>
+              <div class="saved-note-body">${esc(note.text)}</div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(noteTr);
+
+        const editBtn = noteTr.querySelector(`[data-edit="${line.id}"]`);
+        const delBtn = noteTr.querySelector(`[data-del="${line.id}"]`);
+        if (editBtn) editBtn.addEventListener("click", e => { e.stopPropagation(); selectLine(line.id); });
+        if (delBtn) delBtn.addEventListener("click", e => { e.stopPropagation(); deleteNote(line.id); });
+      }
+
+      // Inline composer row for selected line
+      if (isSelected && !state.submitted) {
+        const compTr = document.createElement("tr");
+        compTr.className = "inline-row";
+        compTr.innerHTML = `
+          <td colspan="4">
+            <div class="inline-composer">
+              <div class="composer-head">
+                <span>Review comment on <code class="mono" style="color:var(--fail-ink);">${esc(getLineMeta(line))}</code> · <code class="mono" style="font-weight:500;color:var(--ink-secondary);">${esc(line.code.trim())}</code></span>
+              </div>
+              <div class="composer-chips">
+                <span class="chip-label">Insert evidence:</span>
+                <button type="button" class="ev-chip" data-insert="x_lora = quantize_int4(x) runs on the forward branch instead of backward-only.">forward-branch bug</button>
+                <button type="button" class="ev-chip" data-insert="Verifier fails on step2 grad_cos: 0.9211 (FAIL < 0.990) even though loss_mean Δ (-0.037%) and step1 grad_cos (0.9972) pass.">cite step2 grad_cos 0.9211</button>
+                <button type="button" class="ev-chip" data-insert="Use full-precision BF16 x for lora_delta in forward(), and keep INT4 compression strictly in ctx.save_for_backward.">suggested fix</button>
+              </div>
+              <textarea id="inlineNoteInput" class="note-textarea" placeholder="Write a grounded review note explaining the numerical defect and required fix...">${esc(state.composerText)}</textarea>
+              <div class="composer-actions">
+                <button type="button" id="cancelInlineBtn" class="btn">Cancel</button>
+                <button type="button" id="saveInlineBtn" class="btn btn-primary">Add Review Note</button>
+              </div>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(compTr);
+
+        const ta = compTr.querySelector("#inlineNoteInput");
+        ta.addEventListener("input", e => { state.composerText = e.target.value; });
+
+        compTr.querySelectorAll(".ev-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            const snippet = chip.dataset.insert;
+            ta.value = ta.value.trim() ? ta.value.trim() + " " + snippet : snippet;
+            state.composerText = ta.value;
+            ta.focus();
+          });
+        });
+
+        compTr.querySelector("#cancelInlineBtn").addEventListener("click", () => {
+          state.selectedLineId = null;
+          state.composerText = "";
+          render();
+        });
+
+        compTr.querySelector("#saveInlineBtn").addEventListener("click", saveInlineNote);
+      }
+    });
+  }
+
+  function renderSidebar() {
+    const notesArr = Object.values(state.notes);
+    document.getElementById("noteCountLabel").textContent = `${notesArr.length} line note${notesArr.length === 1 ? "" : "s"}`;
+
+    const draftList = document.getElementById("draftList");
+    const emptyGuide = document.getElementById("emptyGuide");
+    const reqBtn = document.getElementById("requestChangesBtn");
+    const banner = document.getElementById("submittedBanner");
+    const pill = document.getElementById("prReviewPill");
+
+    if (notesArr.length === 0) {
+      draftList.innerHTML = "";
+      emptyGuide.style.display = "block";
+    } else {
+      emptyGuide.style.display = "none";
+      draftList.innerHTML = notesArr.map(n => `
+        <div class="draft-item">
+          <div class="draft-item-line">${esc(n.lineLabel)} — ${esc(n.code)}</div>
+          <div>${esc(n.text)}</div>
+        </div>
+      `).join("");
+    }
+
+    if (state.submitted) {
+      reqBtn.disabled = true;
+      reqBtn.textContent = "Changes Requested";
+      document.getElementById("summaryInput").disabled = true;
+      banner.classList.add("visible");
+      document.getElementById("submittedTime").textContent = state.submitted.timestamp;
+      document.getElementById("submittedDetails").innerHTML = `
+        Attached <strong>${state.submitted.notes.length}</strong> anchored diff comment(s) citing verifier failure (<code>step2 grad_cos: 0.9211 FAIL &lt; 0.990</code>).
+        ${state.submitted.summary ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #fecaca;"><em>"${esc(state.submitted.summary)}"</em></div>` : ""}
+      `;
+      pill.className = "pill pill-requested";
+      pill.textContent = "Changes Requested";
+    } else {
+      reqBtn.disabled = notesArr.length === 0;
+      reqBtn.textContent = notesArr.length > 0
+        ? `Request Changes (${notesArr.length} note${notesArr.length === 1 ? "" : "s"})`
+        : "Request Changes";
+      document.getElementById("summaryInput").disabled = false;
+      banner.classList.remove("visible");
+      pill.className = "pill pill-fail";
+      pill.textContent = "Verifier Failed · 2/3 PASS";
+    }
+  }
+
+  function render() {
+    renderDiff();
+    renderSidebar();
+  }
+
+  // Update jump button label to exact line number (+44)
+  const suspectLine = DIFF_LINES.find(l => l.suspect);
+  const jumpBtn = document.getElementById("jumpSuspectBtn");
+  jumpBtn.textContent = `Select suspect line (+L${suspectLine.newLn}: x_lora = quantize_int4(x)) →`;
+  jumpBtn.addEventListener("click", () => {
+    selectLine(suspectLine.id);
+    const row = document.querySelector(`[data-line-id="${suspectLine.id}"]`);
+    if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  document.getElementById("requestChangesBtn").addEventListener("click", () => {
+    const notesArr = Object.values(state.notes);
+    if (notesArr.length === 0) return;
+    const summary = document.getElementById("summaryInput").value.trim();
+    const now = new Date();
+    state.submitted = {
+      timestamp: now.toTimeString().slice(0, 8) + " UTC",
+      notes: notesArr,
+      summary
+    };
+    state.selectedLineId = null;
+    render();
+  });
+
+  document.getElementById("reopenBtn").addEventListener("click", () => {
+    state.submitted = null;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
