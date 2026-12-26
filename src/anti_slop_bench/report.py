@@ -359,6 +359,12 @@ def build_report_payload(
 
 
 def _short_label(text: str, max_len: int = 20) -> str:
+    if len(text) <= max_len:
+        return text
+    if "/" in text:
+        tail = text.rsplit("/", 1)[-1]
+        if tail:
+            text = tail
     return text if len(text) <= max_len else (text[: max_len - 1].rstrip("_- ") + "..")
 
 
@@ -1098,8 +1104,12 @@ def _render_html_from_payload(payload: Mapping[str, Any], *, title: str) -> str:
       cursor: pointer;
       text-align: inherit;
       display: inline-flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
     }}
+    .telemetry-table th.num .sort-btn {{ align-items: flex-end; }}
     .sort-btn:hover {{ color: #C63A2B; }}
     .sort-btn[data-dir="asc"]::after {{ content: " ^"; color: #C63A2B; }}
     .sort-btn[data-dir="desc"]::after {{ content: " v"; color: #C63A2B; }}
