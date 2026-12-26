@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly Budget Reallocation — $40,000 Unspent Pool</title>
+<style>
+  :root {
+    --bg: #f6f7f4;
+    --card: #ffffff;
+    --ink: #171a16;
+    --muted: #555e54;
+    --border: #d5dcd3;
+    --green: #18603c;
+    --green-bg: #eaf5ef;
+    --amber: #8a4b08;
+    --amber-bg: #fef4e6;
+    --red: #a32020;
+    --red-bg: #fdeeee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+  .seg button {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border: 0;
+    background: var(--card);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .seg button.active { background: var(--ink); color: #fff; }
+  main {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 18px 22px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 0.95fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 18px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; }
+  .lag-banner {
+    background: var(--amber-bg);
+    border: 1px solid #ebd1a7;
+    border-left: 4px solid var(--amber);
+    padding: 10px 12px;
+    border-radius: 4px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: #5c3305;
+  }
+  .chan-card {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 13px;
+    margin-bottom: 12px;
+    background: #fcfdfb;
+  }
+  .chan-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .chan-name { font-weight: 700; font-size: 15px; }
+  .roas-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    background: var(--green-bg);
+    color: var(--green);
+  }
+  .roas-pill.warn { background: var(--amber-bg); color: var(--amber); }
+  .meta-line { font-size: 12px; color: var(--muted); margin: 4px 0 8px; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  input[type="range"] { flex: 1; accent-color: var(--green); }
+  .alloc-val { width: 82px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .presets button, .commit-btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .commit-btn {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 14px;
+    background: var(--green);
+    border-color: var(--green);
+    color: #fff;
+    margin-top: 10px;
+  }
+  .commit-btn:disabled { background: #c7cfc6; border-color: #c7cfc6; color: #555e54; cursor: not-allowed; }
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .delta-ok { color: var(--green); font-weight: 700; }
+  .delta-bad { color: var(--red); font-weight: 700; }
+  .commit-log {
+    margin-top: 12px;
+    padding: 10px;
+    background: #f3f5f1;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 860px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Remaining Monthly Budget Ledger ($40,000 Pool)</h1>
+    <div class="sub">Compare raw vs. 6-day lag-adjusted attribution before reallocating across 3 channels</div>
+  </div>
+  <div class="seg" role="group" aria-label="Attribution mode">
+    <button type="button" id="v-lag" class="active" onclick="setView('lag')">6-Day Lag-Adjusted ROAS</button>
+    <button type="button" id="v-raw" onclick="setView('raw')">Raw Observed ROAS</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Channel Attribution &amp; Reallocation Sliders</h2>
+    <div class="lag-banner" id="lag-banner">
+      <strong>Attribution Warning:</strong> <code>Display-APAC</code> has only <strong>41%</strong> of orders settled because of a <strong>6-day</strong> fulfillment delay. Naive raw ROAS shows <code>1.7x</code>, but settled cohort projection is <code>3.8x</code>. Meanwhile <code>Search-US</code> marginal CPA is rising <code>+28%</code>.
+    </div>
+
+    <div class="presets">
+      <button type="button" onclick="applyPreset(14000, 10000, 16000)">Preset: Lag-Adjusted Optimal</button>
+      <button type="button" onclick="applyPreset(22000, 12000, 6000)">Preset: Naive Raw ROAS</button>
+      <button type="button" onclick="applyPreset(14000, 13000, 13000)">Preset: Balanced Risk</button>
+    </div>
+
+    <div class="chan-card">
+      <div class="chan-head">
+        <span class="chan-name">Search-US</span>
+        <span class="roas-pill" id="roas-us">4.1x settled (marginal CPA +28%)</span>
+      </div>
+      <div class="meta-line">Month-to-date spent: $18k · 98% settled · Saturating head terms (marginal CPA rising +28%)</div>
+      <div class="slider-row">
+        <input type="range" id="sl-us" min="0" max="40000" step="1000" value="14000" oninput="onSlide()">
+        <span class="alloc-val" id="val-us">$14,000</span>
+      </div>
+    </div>
+
+    <div class="chan-card">
+      <div class="chan-head">
+        <span class="chan-name">PaidSocial-EU</span>
+        <span class="roas-pill" id="roas-eu">2.9x settled</span>
+      </div>
+      <div class="meta-line">Month-to-date spent: $15k · 95% settled · Stable incremental CPA</div>
+      <div class="slider-row">
+        <input type="range" id="sl-eu" min="0" max="40000" step="1000" value="10000" oninput="onSlide()">
+        <span class="alloc-val" id="val-eu">$10,000</span>
+      </div>
+    </div>
+
+    <div class="chan-card">
+      <div class="chan-head">
+        <span class="chan-name">Display-APAC</span>
+        <span class="roas-pill" id="roas-apac">3.8x projected (41% settled)</span>
+      </div>
+      <div class="meta-line">Month-to-date spent: $12k · Raw 1.7x due to 6-day fulfillment lag (only 41% settled) · Projected 3.8x</div>
+      <div class="slider-row">
+        <input type="range" id="sl-apac" min="0" max="40000" step="1000" value="16000" oninput="onSlide()">
+        <span class="alloc-val" id="val-apac">$16,000</span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h2>Allocation Checksum &amp; Commit</h2>
+    <div class="summary-row"><span>Target unspent pool</span><strong>$40,000</strong></div>
+    <div class="summary-row"><span>Currently allocated</span><strong id="sum-alloc">$40,000</strong></div>
+    <div class="summary-row"><span>Unallocated remainder</span><span id="sum-rem" class="delta-ok">$0 (exact)</span></div>
+    <div class="summary-row"><span>Projected return (lag-adjusted)</span><strong id="proj-lag">$147,200</strong></div>
+    <div class="summary-row"><span>Observed return (naive raw)</span><strong id="proj-raw">$113,600</strong></div>
+    <div class="summary-row"><span>Uncertainty exposure (Display-APAC)</span><strong id="unc-share">40% of pool (41% settled)</strong></div>
+
+    <button type="button" id="commit-btn" class="commit-btn" onclick="commitPlan()">Commit $40,000 Reallocation Plan</button>
+    <div class="commit-log" id="commit-log">Ready: Adjust sliders to sum exactly to $40,000, then commit.
+Note: Display-APAC projection carries 6-day settlement variance (+/-0.4x) until orders close.</div>
+  </aside>
+</main>
+
+<script>
+let viewMode = 'lag';
+function fmt(n) { return '$' + n.toLocaleString('en-US'); }
+
+function setView(m) {
+  viewMode = m;
+  document.getElementById('v-lag').classList.toggle('active', m === 'lag');
+  document.getElementById('v-raw').classList.toggle('active', m === 'raw');
+  const us = document.getElementById('roas-us');
+  const eu = document.getElementById('roas-eu');
+  const ap = document.getElementById('roas-apac');
+  if (m === 'raw') {
+    us.textContent = '4.1x raw (98% settled)';
+    eu.textContent = '2.9x raw (95% settled)';
+    ap.textContent = '1.7x raw (41% settled — 6-day lag!)';
+    ap.classList.add('warn');
+  } else {
+    us.textContent = '4.1x settled (marginal CPA +28%)';
+    eu.textContent = '2.9x settled';
+    ap.textContent = '3.8x projected (41% settled)';
+    ap.classList.remove('warn');
+  }
+}
+
+function applyPreset(u, e, a) {
+  document.getElementById('sl-us').value = u;
+  document.getElementById('sl-eu').value = e;
+  document.getElementById('sl-apac').value = a;
+  onSlide();
+}
+
+function onSlide() {
+  const u = Number(document.getElementById('sl-us').value);
+  const e = Number(document.getElementById('sl-eu').value);
+  const a = Number(document.getElementById('sl-apac').value);
+  const total = u + e + a;
+  const rem = 40000 - total;
+
+  document.getElementById('val-us').textContent = fmt(u);
+  document.getElementById('val-eu').textContent = fmt(e);
+  document.getElementById('val-apac').textContent = fmt(a);
+  document.getElementById('sum-alloc').textContent = fmt(total);
+
+  const remEl = document.getElementById('sum-rem');
+  remEl.className = rem === 0 ? 'delta-ok' : 'delta-bad';
+  remEl.textContent = rem === 0 ? '$0 (exact)' : (rem > 0 ? '+' + fmt(rem) + ' left' : fmt(rem) + ' over');
+
+  // Account for +28% marginal CPA saturation above $15k on Search-US.
+  const usEffRoas = u > 15000 ? 3.2 : 4.1;
+  const lagRet = Math.round(u * usEffRoas + e * 2.9 + a * 3.8);
+  const rawRet = Math.round(u * 4.1 + e * 2.9 + a * 1.7);
+  document.getElementById('proj-lag').textContent = fmt(lagRet);
+  document.getElementById('proj-raw').textContent = fmt(rawRet);
+  document.getElementById('unc-share').textContent = Math.round((a / 40000) * 100) + '% of pool (41% settled)';
+  document.getElementById('commit-btn').disabled = (rem !== 0);
+}
+
+function commitPlan() {
+  const u = Number(document.getElementById('sl-us').value);
+  const e = Number(document.getElementById('sl-eu').value);
+  const a = Number(document.getElementById('sl-apac').value);
+  document.getElementById('commit-log').textContent =
+    'COMMITTED $40,000 PLAN (' + viewMode.toUpperCase() + ' VIEW)\n' +
+    'Search-US: ' + fmt(u) + ' | PaidSocial-EU: ' + fmt(e) + ' | Display-APAC: ' + fmt(a) + '\n' +
+    'Uncertainty guardrail: Review Display-APAC again in 6 days once remaining 59% orders settle.';
+}
+
+onSlide();
+</script>
+</body>
+</html>

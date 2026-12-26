@@ -1,0 +1,3 @@
+I will use the $200 credit grant to merge `quant-circuits` with our cached FP8 kernel harness and run a 4-precision ablation matrix (`BF16`, `FP8`, `INT8`, `NF4`) across TransformerLens attention heads. The goal is to identify which induction and retrieval heads degrade first under activation quantization and submit an upstream TransformerLens PR adding the precision-hook suite plus reproducible CSV tables.
+
+An autonomous background agent fits this sweep well: it can fan out isolated per-layer hook runs, parse activation-drift logs, bisect failing heads, and draft the PR test cases while I review the numerical diffs.

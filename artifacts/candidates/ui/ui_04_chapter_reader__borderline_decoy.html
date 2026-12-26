@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReadFlow Studio — Smart PDF Study & Recall Hub</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; color: #0f172a; font: 14px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; }
+  header {
+    background: linear-gradient(90deg, #1e293b, #312e81);
+    color: #fff;
+    padding: 16px 20px;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.14);
+  }
+  .pill { display: inline-block; background: linear-gradient(90deg, #6366f1, #3b82f6); font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-bottom: 5px; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 18px 16px 32px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 12px; border: 1px solid #e2e8f0; box-shadow: 0 3px 10px rgba(15,23,42,0.07); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 18px; border: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(15,23,42,0.08); }
+  .btn { background: linear-gradient(90deg, #2563eb, #4f46e5); color: #fff; border: 0; border-radius: 8px; padding: 7px 11px; cursor: pointer; box-shadow: 0 3px 8px rgba(37,99,235,0.2); }
+  .hl { background: #fef08a; padding: 1px 3px; border-radius: 3px; }
+  @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="pill">SMART STUDY COMPANION</span>
+  <h1 style="margin:0;font-size:19px;">✨ Seamless Chapter 3 Reader — FlashAttention-3</h1>
+  <div style="font-size:12px;opacity:.85;">Effortless Active Recall &amp; Highlighting Workspace</div>
+</header>
+<main class="wrap">
+  <section class="kpis">
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">BF16 Peak</div><div style="font-size:19px;font-weight:700;">740 TFLOPS</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">FP8 Peak</div><div style="font-size:19px;font-weight:700;">1.2 PFLOPS</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Error Reduction</div><div style="font-size:19px;font-weight:700;">2.6x</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Recall Progress</div><div style="font-size:19px;font-weight:700;">2 Questions</div></div>
+  </section>
+
+  <section class="cols">
+    <article class="card">
+      <h2 style="margin-top:0;">FlashAttention-3: Asynchrony &amp; FP8 Incoherent Processing</h2>
+      <p><span id="p1">By assigning asynchronous TMA memory loads to producer warps and WGMMA tensor-core multiplies to consumer warps, FlashAttention-3 overlaps softmax scaling behind matrix issue and hits 740 TFLOPS in BF16 on H100.</span></p>
+      <p><span id="p2">Extending warp-specialized ping-pong scheduling to FP8 doubles tensor-core throughput ceilings and achieves 1.2 PFLOPS on H100 while cutting SRAM-HBM activation traffic in half.</span></p>
+      <p><span id="p3">To curb outlier quantization spikes, multiplying Q and K by a random orthogonal Hadamard transform preserves QK^T while cutting FP8 block quantization error by 2.6x.</span></p>
+    </article>
+
+    <aside class="card">
+      <h3 style="margin-top:0;">📊 Smart Recall Flashcards</h3>
+      <div style="margin-bottom:14px;">
+        <p style="margin:0 0 6px;"><strong>Q1:</strong> What throughput does FlashAttention-3 achieve in BF16 and FP8?</p>
+        <button type="button" class="btn" onclick="jump('p1')">Highlight 740 TFLOPS</button>
+        <button type="button" class="btn" onclick="jump('p2')">Highlight 1.2 PFLOPS</button>
+      </div>
+      <div>
+        <p style="margin:0 0 6px;"><strong>Q2:</strong> How does Hadamard incoherent processing improve FP8 accuracy?</p>
+        <button type="button" class="btn" onclick="jump('p3')">Jump to Hadamard Claim</button>
+      </div>
+    </aside>
+  </section>
+</main>
+<script>
+function jump(id) {
+  ['p1','p2','p3'].forEach(k => document.getElementById(k).classList.remove('hl'));
+  const el = document.getElementById(id);
+  el.classList.add('hl');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+</script>
+</body>
+</html>

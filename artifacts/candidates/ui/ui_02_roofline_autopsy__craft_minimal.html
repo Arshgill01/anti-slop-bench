@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H100 LoRA SFT Sweep — Terminal Telemetry Sheet</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0d1014;
+    color: #e5e9f0;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 36px; }
+  .head {
+    border-bottom: 1px solid #2b323d;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  h1 { font-size: 15px; margin: 0; color: #f8fafc; }
+  .roof { color: #8b95a5; font-size: 12px; }
+  .bar-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    background: #161b22;
+    color: #cbd5e1;
+    border: 1px solid #303845;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  button.on { background: #e5e9f0; color: #0d1014; border-color: #e5e9f0; font-weight: 700; }
+  .tbl-wrap { overflow-x: auto; border: 1px solid #2b323d; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid #1f252e; text-align: left; }
+  th { background: #141920; color: #8b95a5; font-size: 11px; text-transform: uppercase; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #161c24; }
+  tbody tr.sel { background: #1b2430; }
+  .meter { width: 96px; height: 8px; background: #1f2630; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .meter-fill { height: 100%; background: #4ade80; }
+  .meter-fill.bad { background: #f87171; }
+  .ok { color: #4ade80; }
+  .bad { color: #f87171; }
+  .warn { color: #fbbf24; }
+  .drawer {
+    margin-top: 14px;
+    border: 1px solid #2b323d;
+    background: #12171e;
+    padding: 14px;
+  }
+  .drawer-title { color: #93c5fd; margin-bottom: 6px; font-weight: 700; }
+  .kv-line { color: #9aa4b2; font-size: 12px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="head">
+    <h1>H100-80G // Qwen2.5-1.5B LoRA SFT (seq=4096)</h1>
+    <div class="roof">ROOFLINE: BF16=97.2k | FP8=179.5k tok/s | GATES: loss&lt;=+0.50% &amp; cos&gt;=0.990</div>
+  </div>
+
+  <div class="bar-row">
+    <button type="button" id="m-all" class="on" onclick="setMode('all')">[ALL: 5]</button>
+    <button type="button" id="m-native" onclick="setMode('native')">[NATIVE/MIXED ONLY]</button>
+    <button type="button" id="m-pass" onclick="setMode('pass')">[PASSING GATES]</button>
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>REGIME</th>
+          <th>TOK/S (vs 179.5k FP8)</th>
+          <th>VRAM</th>
+          <th>LOSS DRIFT</th>
+          <th>GRAD COS</th>
+          <th>BACKEND</th>
+          <th>VERDICT</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <section class="drawer" aria-live="polite">
+    <div class="drawer-title" id="d-head"></div>
+    <div id="d-body"></div>
+    <div class="kv-line" id="d-meta"></div>
+  </section>
+</main>
+
+<script>
+const DATA = [
+  { id: 'bf16_eager', tok: 41.8, vram: 19.1, loss: '+0.00%', cos: 1.0000, exec: 'native', ok: true,
+    note: 'Reference BF16 eager baseline. 43.0% of 97.2k BF16 ceiling.' },
+  { id: 'bf16_chunked_ce', tok: 56.4, vram: 14.1, loss: '+0.003%', cos: 0.9999, exec: 'native', ok: true,
+    note: 'Chunked fused CE removes logits materialization (-5.0 GiB VRAM, +34.9% speed, cos 0.9999).' },
+  { id: 'fp8_frozen_base', tok: 76.2, vram: 11.6, loss: '+0.12%', cos: 0.9961, exec: 'native', ok: true,
+    note: 'NATIVE WINNER: 76.2k tok/s (1.82x vs BF16 eager; 42.5% of 179.5k FP8 roofline), clears loss (+0.12%) and cosine (0.9961).' },
+  { id: 'fp8_base_act_int4', tok: 73.9, vram: 9.7, loss: '+0.28%', cos: 0.9923, exec: 'mixed', ok: true,
+    note: 'Lowest VRAM passing run (9.7 GiB). Passes +0.28% loss and 0.9923 cosine with minor dequant throughput tax.' },
+  { id: 'fp4_e2m1_adjoint', tok: 9.8, vram: 9.6, loss: '+0.45%', cos: 0.9765, exec: 'emulated', ok: false,
+    note: 'REJECTED: scalar loss (+0.45% <= 0.50%) masks gradient-cosine cliff (0.9765 < 0.990 floor). Backend is software emulated (9.8k tok/s); excluded from native H100 throughput rankings.' }
+];
+
+let mode = 'all';
+let cur = 'fp4_e2m1_adjoint';
+
+function setMode(m) {
+  mode = m;
+  ['all', 'native', 'pass'].forEach(k => document.getElementById('m-' + k).classList.toggle('on', k === m));
+  draw();
+}
+
+function pick(id) { cur = id; draw(); }
+
+function draw() {
+  const list = DATA.filter(r => mode === 'all' ? true : mode === 'native' ? r.exec !== 'emulated' : r.ok);
+  if (!list.some(r => r.id === cur) && list.length) cur = list[0].id;
+  document.getElementById('rows').innerHTML = list.map(r => {
+    const pct = Math.min(100, (r.tok / 179.5) * 100).toFixed(1);
+    const cosCls = r.cos >= 0.990 ? 'ok' : 'bad';
+    const exCls = r.exec === 'emulated' ? 'warn' : '';
+    return '<tr class="' + (r.id === cur ? 'sel' : '') + '" onclick="pick(\'' + r.id + '\')">' +
+      '<td>' + r.id + '</td>' +
+      '<td><span class="meter"><span class="meter-fill ' + (r.ok ? '' : 'bad') + '" style="width:' + pct + '%"></span></span>' + r.tok.toFixed(1) + 'k</td>' +
+      '<td>' + r.vram.toFixed(1) + ' GiB</td>' +
+      '<td>' + r.loss + '</td>' +
+      '<td class="' + cosCls + '">' + r.cos.toFixed(4) + '</td>' +
+      '<td class="' + exCls + '">' + r.exec + '</td>' +
+      '<td class="' + (r.ok ? 'ok' : 'bad') + '">' + (r.ok ? 'PASS' : 'FAIL') + '</td>' +
+      '</tr>';
+  }).join('');
+
+  const r = DATA.find(x => x.id === cur);
+  document.getElementById('d-head').textContent = '> INSPECT ' + r.id + ' [' + (r.ok ? 'PASS' : 'FAIL') + ']';
+  document.getElementById('d-body').textContent = r.note;
+  document.getElementById('d-meta').textContent =
+    'throughput=' + r.tok + 'k tok/s | vram=' + r.vram + ' GiB | loss_drift=' + r.loss + ' | grad_cos=' + r.cos.toFixed(4) + ' | mode=' + r.exec + ' | h100_roofline=97.2k_bf16/179.5k_fp8';
+}
+draw();
+</script>
+</body>
+</html>

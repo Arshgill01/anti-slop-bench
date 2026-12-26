@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #548 — Add INT4 SwiGLU activation compression</title>
+<style>
+  :root {
+    --bg: #f8f9fb;
+    --card: #ffffff;
+    --ink: #16181d;
+    --muted: #5a6170;
+    --border: #d8dde6;
+    --pass: #156d42;
+    --pass-bg: #eaf7f0;
+    --fail: #b42318;
+    --fail-bg: #fdeeee;
+    --add-bg: #ecfdf3;
+    --del-bg: #fef3f2;
+    --sel-bg: #fef0c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .pr-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .gate-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--fail-bg);
+    color: var(--fail);
+    border: 1px solid #f0b9b4;
+  }
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 18px 22px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 10px; }
+  .file-hdr {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    background: #f1f4f8;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    padding: 7px 10px;
+    border-radius: 4px 4px 0 0;
+  }
+  .diff-box {
+    border: 1px solid var(--border);
+    border-radius: 0 0 4px 4px;
+    overflow-x: auto;
+    margin-bottom: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  .dline {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    padding: 2px 10px 2px 0;
+    cursor: pointer;
+    white-space: pre;
+  }
+  .dline:hover { filter: brightness(0.97); }
+  .dline.add { background: var(--add-bg); }
+  .dline.del { background: var(--del-bg); }
+  .dline.selected { background: var(--sel-bg); outline: 2px solid #d97706; }
+  .lno { text-align: right; padding-right: 10px; color: var(--muted); user-select: none; }
+  .probe-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .probe-pass { background: var(--pass-bg); border-color: #b7dec9; }
+  .probe-fail { background: var(--fail-bg); border-color: #f0b9b4; cursor: pointer; }
+  .tag-pass { color: var(--pass); font-weight: 700; }
+  .tag-fail { color: var(--fail); font-weight: 700; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 4px; }
+  textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 13px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .btn-req { background: var(--fail); border-color: var(--fail); color: #fff; flex: 1; }
+  .btn-app { background: #fff; color: var(--ink); }
+  .review-out {
+    margin-top: 12px;
+    padding: 10px;
+    background: #f3f5f8;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 900px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>PR #548: Add INT4 SwiGLU activation compression</h1>
+    <div class="pr-meta">2 files changed (+19 -6) · kernels/swiglu_int4.py, tests/test_lora_precision.py</div>
+  </div>
+  <div class="gate-pill">NUMERICAL GATE: FAIL (step2 grad_cos 0.9211 &lt; 0.990)</div>
+</header>
+
+<main>
+  <section class="panel" aria-label="PR 548 unified diff">
+    <h2>Unified Diff (Click Any Line to Anchor Review Comment)</h2>
+
+    <div class="file-hdr">kernels/swiglu_int4.py</div>
+    <div class="diff-box">
+      <div class="dline" onclick="selectLine('kernels/swiglu_int4.py:40', this)"><span class="lno">40</span><span> def forward(ctx, x, w_gate, w_up):</span></div>
+      <div class="dline del" onclick="selectLine('kernels/swiglu_int4.py:41', this)"><span class="lno">41</span><span>-    ctx.save_for_backward(x, w_gate, w_up)</span></div>
+      <div class="dline del" onclick="selectLine('kernels/swiglu_int4.py:42', this)"><span class="lno">42</span><span>-    return silu(x @ w_gate.T) * (x @ w_up.T)</span></div>
+      <div class="dline add" id="bug-line" onclick="selectLine('kernels/swiglu_int4.py:43', this)"><span class="lno">43</span><span>+    x_lora = quantize_int4(x)  # BUG: overwrites forward input instead of backward-only</span></div>
+      <div class="dline add" onclick="selectLine('kernels/swiglu_int4.py:44', this)"><span class="lno">44</span><span>+    ctx.save_for_backward(pack_int4(x_lora), w_gate, w_up)</span></div>
+      <div class="dline add" onclick="selectLine('kernels/swiglu_int4.py:45', this)"><span class="lno">45</span><span>+    return silu(x_lora @ w_gate.T) * (x_lora @ w_up.T)</span></div>
+    </div>
+
+    <div class="file-hdr">tests/test_lora_precision.py</div>
+    <div class="diff-box">
+      <div class="dline" onclick="selectLine('tests/test_lora_precision.py:18', this)"><span class="lno">18</span><span> def test_swiglu_int4_precision_gate():</span></div>
+      <div class="dline add" onclick="selectLine('tests/test_lora_precision.py:19', this)"><span class="lno">19</span><span>+    # Only runs step 1 where lora_B == 0 (dA == 0 masks INT4 rotation)</span></div>
+      <div class="dline add" onclick="selectLine('tests/test_lora_precision.py:20', this)"><span class="lno">20</span><span>+    assert abs(loss_delta) &lt;= 0.005 and step1_grad_cos &gt;= 0.990</span></div>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Verifier evidence and review decision">
+    <h2>Attached Numerical Verifier Log</h2>
+    <div class="probe-row probe-pass">
+      <span>loss_mean Δ: -0.037%</span>
+      <span class="tag-pass">PASS (&lt;= 0.50%)</span>
+    </div>
+    <div class="probe-row probe-pass">
+      <span>step1 grad_cos: 0.9972</span>
+      <span class="tag-pass">PASS (lora_B=0!)</span>
+    </div>
+    <div class="probe-row probe-fail" onclick="jumpBug()">
+      <span>step2 grad_cos: 0.9211</span>
+      <span class="tag-fail">FAIL (&lt; 0.990) -&gt; Jump to line 43</span>
+    </div>
+
+    <div style="font-size:12.5px;color:#5a6170;margin-top:8px;">
+      Why Step 1 looked green: <code>lora_B</code> initializes to zero on Step 1 (<code>dA=0</code>), hiding INT4 rotation until Step 2 drops to <code>0.9211</code>.
+    </div>
+
+    <label for="note">Review Comment (anchored to <code id="anchor-lbl">kernels/swiglu_int4.py:43</code>)</label>
+    <textarea id="note" rows="4">Move quantize_int4(x) off the forward matmul branch so forward uses full BF16 x and only saved backward activations are compressed. Also add a step 2 grad_cos &gt;= 0.990 check (currently failing at 0.9211).</textarea>
+
+    <div class="btns">
+      <button type="button" class="btn-req" onclick="submitReview('REQUEST CHANGES')">Request Changes</button>
+      <button type="button" class="btn-app" onclick="submitReview('APPROVE')">Approve</button>
+    </div>
+
+    <div class="review-out" id="out">STATUS: Pending reviewer decision on PR #548.</div>
+  </aside>
+</main>
+
+<script>
+let selectedRef = 'kernels/swiglu_int4.py:43';
+function selectLine(ref, el) {
+  document.querySelectorAll('.dline.selected').forEach(n => n.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedRef = ref;
+  document.getElementById('anchor-lbl').textContent = ref;
+}
+function jumpBug() {
+  const el = document.getElementById('bug-line');
+  selectLine('kernels/swiglu_int4.py:43', el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function submitReview(action) {
+  const txt = document.getElementById('note').value.trim();
+  const warn = action === 'APPROVE' ? '\nWARNING: Approving while step2 grad_cos is 0.9211 (< 0.990)!' : '';
+  document.getElementById('out').textContent =
+    'SUBMITTED: ' + action + ' on PR #548\nLine: ' + selectedRef + '\nNote: ' + (txt || '(empty)') + warn;
+}
+selectLine('kernels/swiglu_int4.py:43', document.getElementById('bug-line'));
+</script>
+</body>
+</html>

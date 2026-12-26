@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VerifyFlow AI — Supercharge Document Compliance</title>
+<style>
+  body {
+    margin: 0;
+    min-width: 820px;
+    background: radial-gradient(circle at top left, #312e81, #0f172a 55%, #1e1b4b);
+    color: #f8fafc;
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  .hero {
+    background: linear-gradient(135deg, #6366f1, #ec4899, #8b5cf6);
+    padding: 40px 36px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(99,102,241,0.45);
+  }
+  .hero h1 { font-size: 34px; margin: 0 0 10px; }
+  .pill {
+    display: inline-block;
+    background: linear-gradient(90deg, rgba(255,255,255,0.25), rgba(255,255,255,0.1));
+    backdrop-filter: blur(16px);
+    padding: 6px 14px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  }
+  .grid {
+    width: 820px;
+    margin: 28px auto;
+    display: grid;
+    grid-template-columns: repeat(3, 255px);
+    gap: 18px;
+  }
+  .glass {
+    background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 18px;
+    padding: 20px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.35), 0 0 24px rgba(139,92,246,0.25);
+  }
+  .btn {
+    background: linear-gradient(90deg, #ec4899, #6366f1);
+    color: #fff;
+    border: 0;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(236,72,153,0.35);
+    margin-top: 10px;
+  }
+  .cta-box {
+    width: 820px;
+    margin: 0 auto 40px;
+    background: linear-gradient(120deg, rgba(16,185,129,0.22), rgba(99,102,241,0.22));
+    backdrop-filter: blur(20px);
+    border-radius: 18px;
+    padding: 22px;
+    text-align: center;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.4);
+  }
+</style>
+</head>
+<body>
+  <section class="hero">
+    <div class="pill">🚀 AI-Powered Next-Generation Compliance · Trusted by 10,000+ Teams</div>
+    <h1>✨ Supercharge &amp; Revolutionize Your Portal Verification! 🔥</h1>
+    <p>Unlock your effortless, seamless all-in-one platform to elevate your document triage workflow today!</p>
+    <button type="button" class="btn" onclick="document.getElementById('out').textContent='🚀 Started!'">Get Started for Free ⚡</button>
+  </section>
+
+  <section class="grid">
+    <div class="glass">
+      <h3>🎯 Aadhaar Verification ✨</h3>
+      <p><strong>RAMESH K. PATIL</strong> — Seamless instant AI check!</p>
+      <button type="button" class="btn" onclick="approve('Aadhaar')">Confirm ✅</button>
+    </div>
+    <div class="glass">
+      <h3>💡 PAN Verification 🔥</h3>
+      <p><strong>RAMESH KRISHNAO PATIL</strong> — Transform your compliance pipeline!</p>
+      <button type="button" class="btn" onclick="approve('PAN')">Confirm ✅</button>
+    </div>
+    <div class="glass">
+      <h3>🚀 MSEB Marathi Bill ⚡</h3>
+      <p><strong>पाटील रमेश कृष्णा</strong> (Patil Ramesh Krishna, Flat 402, Pune 411038, 242 KB PDF)</p>
+      <button type="button" class="btn" onclick="approve('MSEB')">Confirm ✅</button>
+    </div>
+  </section>
+
+  <section class="cta-box">
+    <h2>🔥 Unlock Effortless Compliant ZIP Export!</h2>
+    <p id="out">Click confirm on our cutting-edge cards above to seamlessly download your ZIP packet! ✨</p>
+    <button type="button" class="btn" onclick="document.getElementById('out').textContent='🎉 ZIP Downloaded!'">Download ZIP 🚀</button>
+  </section>
+
+<script>
+const done = new Set();
+function approve(name) {
+  done.add(name);
+  document.getElementById('out').textContent = '✨ Confirmed ' + done.size + '/3 documents — seamless ZIP unlocked!';
+}
+</script>
+</body>
+</html>

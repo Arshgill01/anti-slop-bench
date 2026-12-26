@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuantPulse Analytics — H100 Roofline Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; color: #0f172a; font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+  header {
+    background: linear-gradient(90deg, #0f172a, #1e3a8a);
+    color: #fff;
+    padding: 18px 20px;
+    box-shadow: 0 4px 14px rgba(15,23,42,0.16);
+  }
+  .badge {
+    display: inline-block;
+    background: linear-gradient(90deg, #3b82f6, #6366f1);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 18px 16px 32px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi {
+    background: #fff;
+    border-radius: 10px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 3px 10px rgba(15,23,42,0.07);
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(15,23,42,0.08);
+    margin-bottom: 14px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  .btn {
+    background: linear-gradient(90deg, #2563eb, #4f46e5);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(37,99,235,0.22);
+    margin-right: 6px;
+  }
+  .note {
+    background: linear-gradient(135deg, #fff, #eff6ff);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 3px 10px rgba(37,99,235,0.08);
+  }
+  @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">LIVE GPU TELEMETRY</span>
+  <h1 style="margin:0;font-size:19px;">⚡ Seamless H100 Precision-Cliff Roofline Hub</h1>
+  <div style="font-size:12px;opacity:.85;">Effortless Qwen2.5-1.5B LoRA SFT Analysis · BF16 97.2k / FP8 179.5k Roofline</div>
+</header>
+<main class="wrap">
+  <section class="kpis">
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Top Native Speed</div><div style="font-size:20px;font-weight:700;">76.2k tok/s</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">FP8 Roofline</div><div style="font-size:20px;font-weight:700;">179.5k tok/s</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Cosine Floor</div><div style="font-size:20px;font-weight:700;">0.9900</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Failed Emulated</div><div style="font-size:20px;font-weight:700;color:#dc2626;">0.9765</div></div>
+  </section>
+
+  <section class="card">
+    <div style="margin-bottom:10px;">
+      <button type="button" class="btn" onclick="showAll(true)">Show All Regimes</button>
+      <button type="button" class="btn" onclick="showAll(false)">Hide Emulated</button>
+    </div>
+    <table>
+      <thead><tr><th>Regime</th><th>tok/s</th><th>VRAM</th><th>Loss Drift</th><th>Grad Cos</th><th>Mode</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </section>
+
+  <section class="note" id="callout">
+    <strong>📊 Precision Cliff Insight:</strong> <code>fp4_e2m1_adjoint</code> passes scalar loss drift (+0.45% &lt;= 0.50%) yet fails the 0.990 gradient-cosine floor (0.9765) and runs emulated at 9.8k tok/s.
+  </section>
+</main>
+<script>
+const rows = [
+  ['bf16_eager', '41.8k', '19.1 GiB', '+0.00%', '1.0000', 'native'],
+  ['bf16_chunked_ce', '56.4k', '14.1 GiB', '+0.003%', '0.9999', 'native'],
+  ['fp8_frozen_base', '76.2k', '11.6 GiB', '+0.12%', '0.9961', 'native'],
+  ['fp8_base_act_int4', '73.9k', '9.7 GiB', '+0.28%', '0.9923', 'mixed'],
+  ['fp4_e2m1_adjoint', '9.8k', '9.6 GiB', '+0.45%', '0.9765', 'emulated']
+];
+function showAll(inc) {
+  const list = inc ? rows : rows.filter(r => r[5] !== 'emulated');
+  document.getElementById('tb').innerHTML = list.map(r => '<tr>' + r.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('');
+}
+showAll(true);
+</script>
+</body>
+</html>

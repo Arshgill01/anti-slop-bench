@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MH-PNQ-411038 — Identity Check Ledger</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #111111;
+    font: 14px/1.55 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  .sheet { max-width: 1080px; margin: 0 auto; padding: 24px 20px 40px; }
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    border-top: 1px solid #111;
+    border-bottom: 1px solid #111;
+    padding: 12px 0;
+    margin-bottom: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+  }
+  .summary-cell { min-width: 0; }
+  .summary-cell strong { display: block; font-size: 14px; color: #111; margin-top: 2px; }
+  @media (max-width: 680px) { .summary-strip { grid-template-columns: 1fr; } }
+  .top-rule { border-top: 3px solid #111; padding-top: 12px; margin-bottom: 20px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 700; letter-spacing: -0.02em; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #555; }
+  .step {
+    border-top: 1px solid #d4d4d4;
+    padding: 16px 0;
+  }
+  .step-grid {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: start;
+  }
+  .label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; text-transform: uppercase; color: #555; }
+  .name-val { font-size: 16px; font-weight: 650; margin-bottom: 4px; }
+  .diff-note { font-size: 13px; color: #444; }
+  .mark { background: #fff3bf; padding: 0 3px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 6px 10px;
+    border: 1px solid #111;
+    background: #fff;
+    color: #111;
+    cursor: pointer;
+  }
+  button.selected-ok { background: #111; color: #fff; }
+  button.selected-flag { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+  details { margin-top: 8px; border-left: 2px solid #111; padding-left: 10px; }
+  summary { cursor: pointer; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .footer-bar {
+    margin-top: 20px;
+    border-top: 2px solid #111;
+    padding-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .export-btn {
+    background: #111;
+    color: #fff;
+    padding: 10px 16px;
+    font-weight: 600;
+  }
+  .export-btn:disabled { background: #e5e5e5; border-color: #bbb; color: #777; cursor: not-allowed; }
+  #result-note { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #333; }
+  @media (max-width: 640px) {
+    .step-grid { grid-template-columns: 1fr; gap: 8px; }
+    .footer-bar { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="top-rule">
+    <h1>Document Name Reconciliation</h1>
+    <div class="mono">PACKET MH-PNQ-411038 / FLAT 402, PUNE 411038 / 3 RECORDS</div>
+  </div>
+
+  <div class="summary-strip" aria-label="Token comparison ledger">
+    <div class="summary-cell">GIVEN TOKEN<strong>RAMESH / Ramesh (exact match)</strong></div>
+    <div class="summary-cell">MIDDLE / PATRONYMIC<strong>K. vs KRISHNAO vs Krishna</strong></div>
+    <div class="summary-cell">SURNAME ORDER<strong>PATIL (end) vs पाटील (Marathi lead)</strong></div>
+  </div>
+
+  <section class="step">
+    <div class="step-grid">
+      <div class="label">01 / AADHAAR</div>
+      <div>
+        <div class="name-val">RAMESH <span class="mark">K.</span> PATIL</div>
+        <div class="diff-note">Middle name abbreviated to initial. Address matches Flat 402, Pune 411038.</div>
+      </div>
+      <div class="actions">
+        <button type="button" id="a-ok" onclick="mark('a','ok')">[PASS]</button>
+        <button type="button" id="a-no" onclick="mark('a','no')">[FLAG]</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="step-grid">
+      <div class="label">02 / PAN</div>
+      <div>
+        <div class="name-val">RAMESH <span class="mark">KRISHNAO</span> PATIL</div>
+        <div class="diff-note">1-character trailing spelling variant ("KRISHNAO" vs "Krishna"). DOB matches Aadhaar.</div>
+      </div>
+      <div class="actions">
+        <button type="button" id="p-ok" onclick="mark('p','ok')">[PASS]</button>
+        <button type="button" id="p-no" onclick="mark('p','no')">[FLAG]</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="step-grid">
+      <div class="label">03 / MSEB BILL</div>
+      <div>
+        <div class="name-val" lang="mr"><span class="mark">पाटील</span> रमेश कृष्णा</div>
+        <div class="diff-note">Transliteration: Patil Ramesh Krishna (surname-first Marathi order) · 242 KB PDF.</div>
+        <details open>
+          <summary>Inspect raw Marathi excerpt</summary>
+          <div class="mono" style="margin-top:6px;">
+            ग्राहक: पाटील रमेश कृष्णा | पत्ता: फ्लॅट 402, पुणे 411038 | Consumer #1704411038
+          </div>
+        </details>
+      </div>
+      <div class="actions">
+        <button type="button" id="m-ok" onclick="mark('m','ok')">[PASS]</button>
+        <button type="button" id="m-no" onclick="mark('m','no')">[FLAG]</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer-bar">
+    <div class="mono" id="status-line">STATUS: 0/3 VERIFIED — ZIP LOCKED</div>
+    <button type="button" class="export-btn" id="zip-btn" disabled onclick="downloadPacket()">DOWNLOAD COMPLIANT ZIP</button>
+  </div>
+  <pre id="result-note" style="margin-top:12px;padding:10px 12px;background:#f6f6f6;border:1px solid #d4d4d4;white-space:pre-wrap;word-break:break-word;">PACKET MANIFEST PREVIEW (MH-PNQ-411038.zip)
+- aadhaar_411038.pdf    -> RAMESH K. PATIL            [PENDING]
+- pan_card.pdf          -> RAMESH KRISHNAO PATIL      [PENDING]
+- mseb_marathi_bill.pdf -> पाटील रमेश कृष्णा (242 KB) [PENDING]
+Canonical target: Ramesh Krishna Patil | Flat 402, Pune 411038 | Resolve all 3 rows above to unlock ZIP export.</pre>
+</main>
+
+<script>
+const verdicts = { a: null, p: null, m: null };
+function mark(key, val) {
+  verdicts[key] = val;
+  document.getElementById(key + '-ok').className = val === 'ok' ? 'selected-ok' : '';
+  document.getElementById(key + '-no').className = val === 'no' ? 'selected-flag' : '';
+  const vals = Object.values(verdicts);
+  const okCount = vals.filter(v => v === 'ok').length;
+  const flagCount = vals.filter(v => v === 'no').length;
+  const line = document.getElementById('status-line');
+  const btn = document.getElementById('zip-btn');
+  if (flagCount > 0) {
+    line.textContent = 'STATUS: ' + flagCount + ' FLAGGED — EXPORT BLOCKED';
+    btn.disabled = true;
+  } else if (okCount === 3) {
+    line.textContent = 'STATUS: 3/3 VERIFIED — COMPLIANT ZIP READY';
+    btn.disabled = false;
+  } else {
+    line.textContent = 'STATUS: ' + okCount + '/3 VERIFIED — ZIP LOCKED';
+    btn.disabled = true;
+  }
+}
+function downloadPacket() {
+  const payload = JSON.stringify({
+    packet: 'MH-PNQ-411038.zip',
+    names: ['RAMESH K. PATIL', 'RAMESH KRISHNAO PATIL', 'पाटील रमेश कृष्णा'],
+    verdicts
+  }, null, 2);
+  document.getElementById('result-note').textContent = 'Generated compliant ZIP manifest (' + payload.length + ' bytes).';
+}
+</script>
+</body>
+</html>

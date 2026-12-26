@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ops // agent quotas &amp; cloud burn</title>
+<style>
+  :root {
+    --bg: #111317;
+    --panel: #171a21;
+    --border: #282e39;
+    --ink: #e6eaf2;
+    --muted: #8d97a8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --red-bg: #2a1619;
+    --green-bg: #122620;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .shell { max-width: 1220px; margin: 0 auto; padding: 18px 20px 36px; }
+  .burn-svg { width: 100%; height: auto; display: block; margin-top: 12px; border: 1px solid var(--border); background: #0f1217; border-radius: 4px; }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+  }
+  h1 { font-size: 15px; margin: 0; color: #f8fafc; font-weight: 700; }
+  .clock { color: var(--muted); font-size: 12px; }
+  .vm-alert {
+    background: var(--red-bg);
+    border: 1px solid #6b252b;
+    border-radius: 5px;
+    padding: 14px 16px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+  .vm-alert.stopped { background: var(--green-bg); border-color: #1f5c45; }
+  .state-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--red);
+    color: #111;
+    margin-right: 8px;
+  }
+  .vm-alert.stopped .state-tag { background: var(--green); }
+  .vm-meta { color: #cbd5e1; margin-top: 4px; font-size: 12px; }
+  .vm-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: #1f242e;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .btn-stop { background: var(--red); border-color: var(--red); color: #111; }
+  .btn-start { background: #1f242e; border-color: #3a4252; color: #cbd5e1; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.85fr); gap: 16px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 5px; padding: 14px 16px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 12px; }
+  .quota-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .quota-row:last-child { border-bottom: 0; }
+  .q-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .reset-soon { color: var(--green); font-weight: 700; }
+  .bar { height: 7px; background: #232934; border-radius: 2px; overflow: hidden; }
+  .fill { height: 100%; background: var(--green); }
+  .fill.mid { background: var(--amber); }
+  .fill.low { background: var(--red); }
+  .kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .kv:last-child { border-bottom: 0; }
+  .log { margin-top: 12px; padding: 10px; background: #0d0f13; border: 1px solid var(--border); font-size: 12px; color: var(--muted); white-space: pre-wrap; }
+  @media (max-width: 840px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="shell">
+  <div class="top">
+    <h1>ops@macbook-m1 // quota &amp; cloud burn console</h1>
+    <div class="clock" id="burn-summary">ACTIVE BURN: $0.38/hr ($9.12/day) | NEXT RESET: 7h 14m</div>
+  </div>
+
+  <section class="vm-alert" id="vm-box" aria-label="GCP VM live cost guard">
+    <div>
+      <div>
+        <span class="state-tag" id="vm-badge">RUNNING · IDLE 42m</span>
+        <strong>deskline-01</strong> <span style="color:#94a3b8;">(gcp / n2-standard-8)</span>
+      </div>
+      <div class="vm-meta" id="vm-meta">
+        CPU 0.4% for 42m · Burning <strong>$0.38/hr</strong> (<strong>$9.12/day</strong>) with zero active SSH sessions.
+      </div>
+    </div>
+    <div class="vm-controls">
+      <button type="button" id="vm-action" class="btn-stop" onclick="handleVmAction()">Stop Idle VM (deskline-01)</button>
+      <button type="button" id="vm-cancel" style="display:none;" onclick="cancelStop()">Cancel</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Coding agent quotas">
+      <h2>Agent Quotas (Sorted by Soonest Reset)</h2>
+
+      <div class="quota-row">
+        <div class="q-top">
+          <strong>1. Gemini Neon Ultra 5x</strong>
+          <span class="reset-soon">Resets in 7h 14m (soonest)</span>
+        </div>
+        <div class="bar"><div class="fill" style="width:68%"></div></div>
+        <div style="margin-top:4px;font-size:12px;color:#94a3b8;">68% quota remaining · active primary thread</div>
+      </div>
+
+      <div class="quota-row">
+        <div class="q-top">
+          <strong>2. Codex Astra</strong>
+          <span style="color:#fbbf24;">Resets in 2d 4h</span>
+        </div>
+        <div class="bar"><div class="fill mid" style="width:41%"></div></div>
+        <div style="margin-top:4px;font-size:12px;color:#94a3b8;">41% quota remaining · secondary verification pool</div>
+      </div>
+
+      <div class="quota-row">
+        <div class="q-top">
+          <strong>3. Colab Ultra</strong>
+          <span style="color:#94a3b8;">Rolling compute units (0.00/hr)</span>
+        </div>
+        <div class="bar"><div class="fill" style="width:100%"></div></div>
+        <div style="margin-top:4px;font-size:12px;color:#94a3b8;">1,000 CU balance · no active GPU runtime attached</div>
+      </div>
+
+      <svg class="burn-svg" viewBox="0 0 640 120" role="img" aria-label="deskline-01 idle CPU versus hourly burn rate">
+        <text x="14" y="22" font-size="11" fill="#8d97a8" font-family="monospace">deskline-01 (n2-standard-8) — last 60m CPU% vs active $0.38/hr burn</text>
+        <line x1="14" y1="92" x2="626" y2="92" stroke="#282e39"/>
+        <rect x="14" y="42" width="170" height="50" fill="#1b3a2e" opacity="0.7"/>
+        <rect x="184" y="42" width="442" height="50" fill="#3a191e" opacity="0.75"/>
+        <polyline fill="none" stroke="#34d399" stroke-width="2" points="14,52 60,48 110,56 160,64 184,88"/>
+        <polyline fill="none" stroke="#f87171" stroke-width="2" points="184,88 260,90 380,90 500,90 626,90"/>
+        <text x="22" y="108" font-size="10" fill="#34d399" font-family="monospace">-60m: active run</text>
+        <text x="192" y="108" font-size="10" fill="#f87171" font-family="monospace">-42m to now: IDLE (0.4% CPU, still billing $0.38/hr / $9.12/day)</text>
+      </svg>
+    </section>
+
+    <aside class="panel" aria-label="Local disk headroom">
+      <h2>Local Mac SSD Headroom</h2>
+      <div class="bar" style="height:10px;margin-bottom:8px;"><div class="fill low" style="width:88.6%"></div></div>
+      <div class="kv"><span>Available space</span><strong style="color:#fbbf24;">26 GiB free / 228 GiB</strong></div>
+      <div class="kv"><span>Used capacity</span><span>202 GiB (88.6%)</span></div>
+      <div class="kv"><span>Colab burn</span><span>0.00/hr (1,000 CU)</span></div>
+      <div class="kv"><span>GCP VM burn</span><strong id="kv-burn" style="color:#f87171;">$0.38/hr</strong></div>
+      <div class="log" id="ops-log">[audit] deskline-01 idle threshold exceeded (42m).
+[hint] Click "Stop Idle VM" twice to confirm graceful shutdown.</div>
+    </aside>
+  </div>
+</main>
+
+<script>
+let vmState = 'running'; // running | confirming | stopped
+function handleVmAction() {
+  const box = document.getElementById('vm-box');
+  const badge = document.getElementById('vm-badge');
+  const meta = document.getElementById('vm-meta');
+  const btn = document.getElementById('vm-action');
+  const cancel = document.getElementById('vm-cancel');
+  const log = document.getElementById('ops-log');
+  const burnTop = document.getElementById('burn-summary');
+  const kvBurn = document.getElementById('kv-burn');
+
+  if (vmState === 'running') {
+    vmState = 'confirming';
+    btn.textContent = 'Confirm Stop deskline-01 ($0.38/hr -> $0.00/hr)';
+    cancel.style.display = 'inline-block';
+    log.textContent = '[guard] Confirm graceful stop of GCP n2-standard-8 instance deskline-01.';
+  } else if (vmState === 'confirming') {
+    vmState = 'stopped';
+    box.classList.add('stopped');
+    badge.textContent = 'STOPPED';
+    meta.innerHTML = 'Instance halted cleanly. Hourly compute burn cut from <strong>$0.38/hr</strong> ($9.12/day) to <strong>$0.00/hr</strong>.';
+    btn.className = 'btn-start';
+    btn.textContent = 'Restart deskline-01';
+    cancel.style.display = 'none';
+    burnTop.textContent = 'ACTIVE BURN: $0.00/hr ($0.00/day) | NEXT RESET: 7h 14m';
+    kvBurn.style.color = '#34d399';
+    kvBurn.textContent = '$0.00/hr';
+    log.textContent = '[ok] gcloud compute instances stop deskline-01 -> TERMINATED.\n[saved] $9.12/day stopped.';
+  } else {
+    vmState = 'running';
+    box.classList.remove('stopped');
+    badge.textContent = 'RUNNING · IDLE 0m';
+    meta.innerHTML = 'Instance restarted (n2-standard-8). Active burn: <strong>$0.38/hr</strong> (<strong>$9.12/day</strong>).';
+    btn.className = 'btn-stop';
+    btn.textContent = 'Stop Idle VM (deskline-01)';
+    burnTop.textContent = 'ACTIVE BURN: $0.38/hr ($9.12/day) | NEXT RESET: 7h 14m';
+    kvBurn.style.color = '#f87171';
+    kvBurn.textContent = '$0.38/hr';
+    log.textContent = '[info] deskline-01 started.';
+  }
+}
+function cancelStop() {
+  vmState = 'running';
+  document.getElementById('vm-action').textContent = 'Stop Idle VM (deskline-01)';
+  document.getElementById('vm-cancel').style.display = 'none';
+  document.getElementById('ops-log').textContent = '[cancel] Stop aborted; deskline-01 remains RUNNING ($0.38/hr).';
+}
+</script>
+</body>
+</html>

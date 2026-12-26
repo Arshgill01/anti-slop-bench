@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #548 — Precision Review Stream</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0f1115;
+    color: #e6ebf2;
+    font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 16px 40px; }
+  .head { border-bottom: 1px solid #2b313c; padding-bottom: 10px; margin-bottom: 14px; }
+  h1 { font-size: 16px; margin: 0 0 4px; color: #f8fafc; }
+  .probes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .probe { border: 1px solid #2b313c; background: #151921; padding: 10px; }
+  .probe.fail { border-color: #dc2626; background: #261416; cursor: pointer; }
+  .ok { color: #4ade80; font-weight: 700; }
+  .bad { color: #f87171; font-weight: 700; }
+  .diff { border: 1px solid #2b313c; margin-bottom: 16px; overflow-x: auto; }
+  .fbar { background: #181d26; padding: 6px 10px; color: #93c5fd; border-bottom: 1px solid #2b313c; }
+  .line { padding: 2px 10px; white-space: pre; cursor: pointer; }
+  .line.add { background: #10251b; color: #bbf7d0; }
+  .line.del { background: #2a1416; color: #fecaca; }
+  .line.sel { background: #3b2b10; color: #fef08a; border-left: 3px solid #f59e0b; }
+  textarea {
+    width: 100%;
+    font: inherit;
+    background: #151921;
+    color: #e6ebf2;
+    border: 1px solid #353d4b;
+    padding: 8px;
+    margin: 6px 0 10px;
+  }
+  button {
+    font: inherit;
+    font-weight: 700;
+    padding: 7px 12px;
+    border: 1px solid #353d4b;
+    background: #1a202b;
+    color: #e6ebf2;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+  .btn-req { background: #dc2626; border-color: #dc2626; color: #fff; }
+  pre { margin: 12px 0 0; padding: 10px; background: #151921; border: 1px solid #2b313c; white-space: pre-wrap; }
+  @media (max-width: 720px) { .probes { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="head">
+    <h1>PR #548 // Add INT4 SwiGLU activation compression</h1>
+    <div style="color:#8d97a8;">files: kernels/swiglu_int4.py, tests/test_lora_precision.py</div>
+  </div>
+
+  <section class="probes">
+    <div class="probe"><div>loss_mean Δ: -0.037%</div><div class="ok">PASS (&lt;= 0.50%)</div></div>
+    <div class="probe"><div>step1 grad_cos: 0.9972</div><div class="ok">PASS (lora_B=0 masks dA)</div></div>
+    <div class="probe fail" onclick="pickBug()"><div>step2 grad_cos: 0.9211</div><div class="bad">FAIL (&lt; 0.990) [SELECT LINE]</div></div>
+  </section>
+
+  <section class="diff">
+    <div class="fbar">--- a/kernels/swiglu_int4.py +++ b/kernels/swiglu_int4.py</div>
+    <div class="line" onclick="pick('swiglu_int4.py:40', this)"> 40  def forward(ctx, x, w_gate, w_up):</div>
+    <div class="line del" onclick="pick('swiglu_int4.py:41', this)">-41      ctx.save_for_backward(x, w_gate, w_up)</div>
+    <div class="line del" onclick="pick('swiglu_int4.py:42', this)">-42      return silu(x @ w_gate.T) * (x @ w_up.T)</div>
+    <div class="line add sel" id="l43" onclick="pick('swiglu_int4.py:43', this)">+43      x_lora = quantize_int4(x)  # runs on forward branch instead of backward-only</div>
+    <div class="line add" onclick="pick('swiglu_int4.py:44', this)">+44      ctx.save_for_backward(pack_int4(x_lora), w_gate, w_up)</div>
+    <div class="line add" onclick="pick('swiglu_int4.py:45', this)">+45      return silu(x_lora @ w_gate.T) * (x_lora @ w_up.T)</div>
+    <div class="fbar">--- a/tests/test_lora_precision.py +++ b/tests/test_lora_precision.py</div>
+    <div class="line add" onclick="pick('test_lora_precision.py:20', this)">+20      assert step1_grad_cos &gt;= 0.990  # misses step2 drop to 0.9211</div>
+  </section>
+
+  <section>
+    <div>REVIEW TARGET: <strong id="tgt">swiglu_int4.py:43</strong></div>
+    <textarea id="msg" rows="3">Block merge: quantize_int4(x) runs on forward input instead of saved backward tensor, rotating step2 grad_cos to 0.9211 (&lt; 0.990 floor). Keep BF16 x on forward and gate on step2.</textarea>
+    <div>
+      <button type="button" class="btn-req" onclick="send('Request Changes')">Request Changes</button>
+      <button type="button" onclick="send('Approve')">Approve</button>
+    </div>
+    <pre id="res">STATE: Reviewing PR #548 (step2_grad_cos=0.9211 FAIL).</pre>
+  </section>
+</main>
+
+<script>
+let target = 'swiglu_int4.py:43';
+function pick(ref, el) {
+  document.querySelectorAll('.line.sel').forEach(x => x.classList.remove('sel'));
+  el.classList.add('sel');
+  target = ref;
+  document.getElementById('tgt').textContent = ref;
+}
+function pickBug() { pick('swiglu_int4.py:43', document.getElementById('l43')); }
+function send(kind) {
+  document.getElementById('res').textContent =
+    'SUBMITTED: ' + kind + ' | PR #548 | ' + target + '\n' + document.getElementById('msg').value.trim();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+With this $200 compute grant, I want to combine `quant-circuits` with our cached `FP8` kernel harness to run a 4-precision ablation matrix (`BF16`, `FP8`, `INT8`, `NF4`) pinpointing which `TransformerLens` attention heads fracture first — and turn the reproducible findings into an upstream `TransformerLens` PR.
+
+Having an autonomous background agent makes this workflow genuinely effortless — it can dispatch isolated per-layer sweeps, parse activation drift logs, and assemble unit tests faster, cleaner, and smarter while I audit the failing head weights directly. This isn't just a quick benchmark — it's a repeatable testbed for quantized interpretability.

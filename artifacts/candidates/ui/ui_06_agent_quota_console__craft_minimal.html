@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>status — quotas / vm / disk</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f9f9f7;
+    color: #141414;
+    font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  .page { max-width: 1080px; margin: 0 auto; padding: 22px 20px 40px; }
+  .tbl-wrap { overflow-x: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 7px 9px; border-bottom: 1px solid #d4d4cf; text-align: left; }
+  th { color: #555; font-size: 11px; text-transform: uppercase; }
+  .disk-svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  h1 { font-size: 16px; margin: 0 0 14px; border-bottom: 2px solid #141414; padding-bottom: 8px; }
+  section { margin-bottom: 20px; border-bottom: 1px solid #d4d4cf; padding-bottom: 14px; }
+  h2 { font-size: 12px; margin: 0 0 8px; color: #555; }
+  .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 4px 0; }
+  .alert-box {
+    border: 1px solid #b91c1c;
+    background: #fef2f2;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .alert-box.ok { border-color: #166534; background: #f0fdf4; }
+  button {
+    font: inherit;
+    font-weight: 700;
+    padding: 5px 10px;
+    border: 1px solid #141414;
+    background: #141414;
+    color: #fff;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  button.sec { background: #fff; color: #141414; }
+  .ascii { color: #333; letter-spacing: 0.02em; }
+  .log { font-size: 12px; color: #444; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>$ dev-status --quotas --vm --disk</h1>
+
+  <section>
+    <h2>[1] COST LEAK / CLOUD VM</h2>
+    <div class="alert-box" id="vm-card">
+      <div class="line">
+        <strong>deskline-01 (GCP n2-standard-8)</strong>
+        <strong id="vm-st" style="color:#b91c1c;">RUNNING (idle 42m)</strong>
+      </div>
+      <div class="line">
+        <span>Hourly / Daily burn</span>
+        <span id="vm-cost">$0.38/hr ($9.12/day)</span>
+      </div>
+      <div>
+        <button type="button" id="stop-btn" onclick="toggleVm()">[STOP deskline-01]</button>
+      </div>
+    </div>
+    <div class="log" id="vm-log">Action needed: VM idle 42m with $0.38/hr active spend.</div>
+  </section>
+
+  <section>
+    <h2>[2] AGENT QUOTAS (SOONEST RESET FIRST)</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Provider / Pool</th><th>Remaining</th><th>Next Reset</th><th>Burn Rate</th><th>Priority Note</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Gemini Neon Ultra 5x</strong></td><td>68% left</td><td><strong>7h 14m</strong></td><td>Included</td><td>Resets soonest — safe to spend first</td></tr>
+          <tr><td><strong>Codex Astra</strong></td><td>41% left</td><td>2d 4h</td><td>Included</td><td>Reserve for review / fallback passes</td></tr>
+          <tr><td><strong>Colab Ultra</strong></td><td>1,000 CU</td><td>Rolling</td><td>0.00/hr</td><td>No GPU runtime attached</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>[3] LOCAL MAC SSD HEADROOM</h2>
+    <div class="line"><span>Macintosh HD (APFS container)</span><strong>26 GiB free / 228 GiB</strong></div>
+    <svg class="disk-svg" viewBox="0 0 720 44" role="img" aria-label="Local Mac SSD usage bar 202 of 228 GiB used">
+      <rect x="0" y="6" width="720" height="16" fill="#e5e5df" stroke="#141414"/>
+      <rect x="0" y="6" width="638" height="16" fill="#141414"/>
+      <text x="0" y="38" font-size="11" font-family="monospace" fill="#333">USED: 202 GiB (88.6%) — watch Chrome / UV cache if free space drops under 20 GiB</text>
+      <text x="720" y="38" text-anchor="end" font-size="11" font-family="monospace" fill="#b91c1c">FREE: 26 GiB</text>
+    </svg>
+  </section>
+</main>
+
+<script>
+let state = 'run';
+function toggleVm() {
+  const card = document.getElementById('vm-card');
+  const st = document.getElementById('vm-st');
+  const cost = document.getElementById('vm-cost');
+  const btn = document.getElementById('stop-btn');
+  const log = document.getElementById('vm-log');
+  if (state === 'run') {
+    state = 'arm';
+    btn.textContent = '[CONFIRM STOP deskline-01]';
+    log.textContent = 'Armed: click again to halt deskline-01 and stop $0.38/hr burn.';
+  } else if (state === 'arm') {
+    state = 'stop';
+    card.classList.add('ok');
+    st.style.color = '#166534';
+    st.textContent = 'STOPPED';
+    cost.textContent = '$0.00/hr ($0.00/day)';
+    btn.className = 'sec';
+    btn.textContent = '[START deskline-01]';
+    log.textContent = 'Stopped deskline-01. Saving $9.12/day.';
+  } else {
+    state = 'run';
+    card.classList.remove('ok');
+    st.style.color = '#b91c1c';
+    st.textContent = 'RUNNING (idle 0m)';
+    cost.textContent = '$0.38/hr ($9.12/day)';
+    btn.className = '';
+    btn.textContent = '[STOP deskline-01]';
+    log.textContent = 'Restarted deskline-01 ($0.38/hr).';
+  }
+}
+</script>
+</body>
+</html>

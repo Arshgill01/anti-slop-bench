@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFC-4821 — Electrical Isolation Approval Sheet</title>
+<style>
+  :root {
+    --bg: #f4f3ee;
+    --card: #ffffff;
+    --ink: #171715;
+    --muted: #57564f;
+    --border: #d7d4c8;
+    --danger: #a61d24;
+    --danger-bg: #fdeeee;
+    --warn: #8a4b08;
+    --warn-bg: #fef5e7;
+    --safe: #18633d;
+    --safe-bg: #eaf6ef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 2px solid var(--danger);
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .id-tag {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 7px;
+    background: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid #eab7b9;
+    border-radius: 3px;
+    margin-right: 8px;
+  }
+  h1 { font-size: 17px; margin: 0; display: inline; }
+  .meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  main {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 18px 22px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 18px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; }
+  .blocker {
+    background: var(--danger-bg);
+    border: 1px solid #e7b5b7;
+    border-left: 4px solid var(--danger);
+    padding: 12px 14px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+    color: #5c1014;
+  }
+  .schematic-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 4px; background: #fbfaf7; padding: 10px; }
+  svg { width: 100%; height: auto; display: block; }
+  .fault-list { margin: 14px 0 0; padding: 0; list-style: none; }
+  .fault-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .fault-list li:last-child { border-bottom: 0; }
+  .action-card {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: #fcfbf9;
+  }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 8px 0 4px; }
+  input, select, textarea {
+    width: 100%;
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+  }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 13px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .btn-block { background: var(--danger); border-color: var(--danger); color: #fff; width: 100%; }
+  .btn-resched { background: var(--safe); border-color: var(--safe); color: #fff; width: 100%; }
+  .btn-override { background: #fff; border-color: var(--warn); color: var(--warn); width: 100%; }
+  .btn-override:disabled { opacity: 0.45; cursor: not-allowed; }
+  .decision-log {
+    margin-top: 12px;
+    padding: 11px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #f3f1ea;
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+  }
+  @media (max-width: 860px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <span class="id-tag">APPROVAL BLOCKED</span>
+    <h1>RFC-4821: Isolate UPS-B Feeder Breaker (Row 4)</h1>
+  </div>
+  <div class="meta">Active conflict: LOTO-918 on PDU-3A (expires 18:30 UTC)</div>
+</header>
+
+<main>
+  <section class="panel" aria-label="Power path blast radius schematic">
+    <h2>Cyclic Power-Feed Blast Radius</h2>
+    <div class="blocker">
+      <strong>Single-Feed Outage Risk (38.4 kW):</strong> Opening UPS-B right now drops <strong>Rack 4C (GPU-Cluster-East, 38.4 kW)</strong> completely. Primary Feed A via <code>PDU-3A</code> is already de-energized under active lockout <code>LOTO-918</code> until <code>18:30 UTC</code>. Fault path: <code>UPS-B -&gt; STS-4 -&gt; Rack 4C</code>.
+    </div>
+
+    <div class="schematic-wrap">
+      <svg viewBox="0 0 640 215" role="img" aria-label="Row 4 dual feed electrical schematic">
+        <!-- Feed A (Locked out) -->
+        <rect x="16" y="20" width="128" height="46" rx="4" fill="#f3f4f6" stroke="#9ca3af"/>
+        <text x="80" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#374151">UPS-A (Feed A)</text>
+        <text x="80" y="56" text-anchor="middle" font-size="10" fill="#6b7280">Energized upstream</text>
+
+        <line x1="144" y1="43" x2="208" y2="43" stroke="#9ca3af" stroke-dasharray="4 3" stroke-width="2"/>
+        <rect x="208" y="16" width="154" height="54" rx="4" fill="#fdeeee" stroke="#a61d24" stroke-width="2"/>
+        <text x="285" y="37" text-anchor="middle" font-size="12" font-weight="700" fill="#a61d24">PDU-3A [LOTO-918]</text>
+        <text x="285" y="54" text-anchor="middle" font-size="10" fill="#7f1d1d">OPEN / LOCKED til 18:30 UTC</text>
+        <line x1="362" y1="43" x2="430" y2="85" stroke="#a61d24" stroke-dasharray="4 4" stroke-width="1.6"/>
+        <text x="394" y="52" font-size="10" fill="#a61d24" font-family="monospace">0 kW</text>
+
+        <!-- Feed B (Sole live path, target of RFC-4821) -->
+        <rect x="16" y="138" width="170" height="54" rx="4" fill="#fef5e7" stroke="#b45309" stroke-width="2"/>
+        <text x="101" y="159" text-anchor="middle" font-size="12" font-weight="700" fill="#8a4b08">UPS-B Feeder Breaker</text>
+        <text x="101" y="176" text-anchor="middle" font-size="10" fill="#92400e">RFC-4821 TARGET (SOLE FEED)</text>
+
+        <line x1="186" y1="165" x2="285" y2="165" stroke="#a61d24" stroke-width="3"/>
+        <line x1="285" y1="165" x2="430" y2="112" stroke="#a61d24" stroke-width="3"/>
+        <text x="235" y="156" font-size="10" font-weight="700" fill="#a61d24" font-family="monospace">LIVE 38.4 kW</text>
+
+        <!-- STS-4 -->
+        <rect x="430" y="72" width="76" height="56" rx="4" fill="#ffffff" stroke="#171715" stroke-width="1.8"/>
+        <text x="468" y="96" text-anchor="middle" font-size="12" font-weight="700" fill="#171715">STS-4</text>
+        <text x="468" y="113" text-anchor="middle" font-size="10" fill="#a61d24">No failover</text>
+
+        <!-- Rack 4C -->
+        <line x1="506" y1="100" x2="532" y2="100" stroke="#a61d24" stroke-width="3"/>
+        <rect x="532" y="62" width="96" height="76" rx="4" fill="#fdeeee" stroke="#a61d24" stroke-width="2"/>
+        <text x="580" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="#171715">Rack 4C</text>
+        <text x="580" y="103" text-anchor="middle" font-size="10" fill="#57564f">GPU-Cluster-East</text>
+        <text x="580" y="121" text-anchor="middle" font-size="11" font-weight="700" fill="#a61d24">38.4 kW</text>
+      </svg>
+    </div>
+
+    <ul class="fault-list">
+      <li><span>Fault path if isolated now</span><strong><code>UPS-B -&gt; STS-4 -&gt; Rack 4C</code></strong></li>
+      <li><span>Conflicting lockout</span><strong><code>LOTO-918</code> on <code>PDU-3A</code> (expires 18:30 UTC)</strong></li>
+      <li><span>Exposed production load</span><strong>Rack 4C · GPU-Cluster-East · 38.4 kW</strong></li>
+      <li><span>First safe dual-feed window</span><strong>19:00 UTC (30 min post-LOTO re-energize check)</strong></li>
+    </ul>
+  </section>
+
+  <aside class="panel" aria-label="Change approval decision">
+    <h2>Approval Decision Gate</h2>
+
+    <div class="action-card">
+      <strong>Option A — Block &amp; Reschedule (Recommended)</strong>
+      <label for="slot">Safe post-LOTO isolation slot</label>
+      <select id="slot">
+        <option value="19:00 UTC (after LOTO-918 clears at 18:30 UTC)">19:00 UTC (30m after LOTO-918 expires)</option>
+        <option value="20:30 UTC (overnight maintenance window)">20:30 UTC (overnight maintenance window)</option>
+        <option value="02:00 UTC +1d (low-load GPU cluster window)">02:00 UTC +1d (low-load window)</option>
+      </select>
+      <button type="button" class="btn-resched" onclick="reschedule()">Block Now &amp; Reschedule RFC-4821</button>
+      <button type="button" class="btn-block" onclick="blockOnly()">Reject RFC-4821 (Hard Block)</button>
+    </div>
+
+    <div class="action-card">
+      <strong>Option B — Emergency Dual-Sign Override</strong>
+      <div style="font-size:12px;color:#57564f;">Requires 2nd Duty Engineer badge and explicit mitigation note (e.g., Rack 4C drained).</div>
+      <label for="badge">Second Signer Badge ID</label>
+      <input id="badge" type="text" placeholder="e.g. ENG-7412" oninput="checkOverride()">
+      <label for="reason">Mandatory Override Justification (&gt;= 15 chars)</label>
+      <textarea id="reason" rows="2" placeholder="Confirm Rack 4C load drained or generator bypass active" oninput="checkOverride()"></textarea>
+      <button type="button" id="override-btn" class="btn-override" disabled onclick="dualOverride()">Record Dual-Sign Override</button>
+    </div>
+
+    <div class="decision-log" id="log">GATE STATE: HOLD (BLOCKED)
+No approval recorded yet for RFC-4821.</div>
+  </aside>
+</main>
+
+<script>
+function checkOverride() {
+  const b = document.getElementById('badge').value.trim();
+  const r = document.getElementById('reason').value.trim();
+  document.getElementById('override-btn').disabled = !(b.length >= 4 && r.length >= 15);
+}
+function reschedule() {
+  const slot = document.getElementById('slot').value;
+  document.getElementById('log').textContent =
+    'GATE STATE: BLOCKED & RESCHEDULED\nTicket: RFC-4821\nBlocked due to: LOTO-918 on PDU-3A (Rack 4C 38.4 kW single-feed)\nNew window: ' + slot;
+}
+function blockOnly() {
+  document.getElementById('log').textContent =
+    'GATE STATE: REJECTED (HARD BLOCK)\nTicket: RFC-4821\nFault path: UPS-B -> STS-4 -> Rack 4C (38.4 kW) while PDU-3A holds LOTO-918.';
+}
+function dualOverride() {
+  const b = document.getElementById('badge').value.trim();
+  const r = document.getElementById('reason').value.trim();
+  document.getElementById('log').textContent =
+    'GATE STATE: DUAL-SIGN OVERRIDE RECORDED\nTicket: RFC-4821\nCo-signer: ' + b + '\nJustification: ' + r;
+}
+</script>
+</body>
+</html>
