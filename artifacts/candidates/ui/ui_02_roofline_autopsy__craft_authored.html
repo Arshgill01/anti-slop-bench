@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>H100-80G LoRA SFT Precision-Cliff Roofline Autopsy</title>
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --surface: #ffffff;
+    --ink: #111827;
+    --muted: #4b5563;
+    --line: #d6dde5;
+    --pass: #146c43;
+    --pass-bg: #e9f6ef;
+    --fail: #b42318;
+    --fail-bg: #fdecec;
+    --emu: #92400e;
+    --emu-bg: #fef3c7;
+    --accent: #1d4ed8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 11px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  main {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 18px 22px 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(290px, 0.95fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px;
+    min-width: 0;
+  }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 0 0 10px; }
+  .chart-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+  svg { width: 100%; height: auto; display: block; }
+  .table-wrap { max-width: 100%; overflow-x: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8fafc; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f1f5f9; }
+  tbody tr.selected { background: #e8f0fe; }
+  .tag { display: inline-block; padding: 2px 6px; border-radius: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 600; }
+  .tag-pass { background: var(--pass-bg); color: var(--pass); }
+  .tag-fail { background: var(--fail-bg); color: var(--fail); }
+  .tag-emu { background: var(--emu-bg); color: var(--emu); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; font-size: 13px; }
+  .verdict-box { padding: 11px 12px; border-radius: 4px; border: 1px solid var(--line); margin-top: 12px; font-size: 13px; }
+  .verdict-pass { background: var(--pass-bg); color: var(--pass); border-color: #b7dec9; }
+  .verdict-fail { background: var(--fail-bg); color: var(--fail); border-color: #f3c4c0; }
+  .roofline-note { margin-top: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>H100-80G Precision-Cliff Roofline Autopsy</h1>
+    <div class="sub">Qwen2.5-1.5B LoRA SFT · seq=4096 · Roofline: 97.2k BF16 / 179.5k FP8 tok/s · Gates: loss &lt;= +0.50%, grad cos &gt;= 0.990</div>
+  </div>
+  <div class="controls">
+    <button type="button" id="f-all" class="active" onclick="setFilter('all')">All Regimes (5)</button>
+    <button type="button" id="f-native" onclick="setFilter('native')">Exclude Emulated</button>
+    <button type="button" id="f-pass" onclick="setFilter('pass')">Gate-Passing Only</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Throughput vs. Gradient Cosine (Click Regime to Inspect)</h2>
+    <div class="chart-wrap">
+      <svg viewBox="0 0 640 250" role="img" aria-label="Precision roofline scatter chart" id="plot"></svg>
+    </div>
+    <div class="roofline-note">
+      Theoretical H100 ceilings: BF16 97.2k tok/s | FP8 179.5k tok/s. Red vertical rule marks the 0.990 gradient-cosine floor.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Regime</th>
+            <th>Throughput</th>
+            <th>VRAM</th>
+            <th>Loss Drift</th>
+            <th>Grad Cos</th>
+            <th>Exec</th>
+            <th>Gate</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <aside class="card" aria-label="Selected regime autopsy">
+    <h2>Regime Autopsy Inspector</h2>
+    <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 16px; font-weight: 700;" id="ins-name"></div>
+    <div id="ins-verdict" class="verdict-box"></div>
+    <div class="kv" id="ins-kv"></div>
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:13px;" id="ins-why"></div>
+    <div style="margin-top:12px;">
+      <button type="button" onclick="selectRegime('fp8_frozen_base')">Inspect Winner (fp8_frozen_base)</button>
+      <button type="button" onclick="selectRegime('fp4_e2m1_adjoint')">Inspect Cliff (fp4_e2m1_adjoint)</button>
+    </div>
+  </aside>
+</main>
+
+<script>
+const REGIMES = [
+  {
+    id: 'bf16_eager', tok: 41.8, vram: 19.1, loss: '+0.00%', lossVal: 0.0, cos: 1.0000, mode: 'native',
+    roofRef: 97.2, roofLabel: 'BF16 (97.2k)',
+    why: 'Baseline eager PyTorch BF16. Exact reference gradients (cos 1.0000) and zero loss drift, but memory-bound at 43% of the 97.2k BF16 roofline.'
+  },
+  {
+    id: 'bf16_chunked_ce', tok: 56.4, vram: 14.1, loss: '+0.003%', lossVal: 0.003, cos: 0.9999, mode: 'native',
+    roofRef: 97.2, roofLabel: 'BF16 (97.2k)',
+    why: 'Fused chunked cross-entropy cuts peak VRAM by 5.0 GiB and raises native throughput +35% with virtually bit-identical gradients (cos 0.9999).'
+  },
+  {
+    id: 'fp8_frozen_base', tok: 76.2, vram: 11.6, loss: '+0.12%', lossVal: 0.12, cos: 0.9961, mode: 'native',
+    roofRef: 179.5, roofLabel: 'FP8 (179.5k)',
+    why: 'Best passing native regime: 76.2k tok/s (1.82x vs BF16 eager, 42.5% of 179.5k FP8 ceiling), 11.6 GiB VRAM, clears both <=0.50% loss drift (+0.12%) and >=0.990 cosine (0.9961).'
+  },
+  {
+    id: 'fp8_base_act_int4', tok: 73.9, vram: 9.7, loss: '+0.28%', lossVal: 0.28, cos: 0.9923, mode: 'mixed',
+    roofRef: 179.5, roofLabel: 'FP8 (179.5k)',
+    why: 'Saves an additional 1.9 GiB VRAM (9.7 GiB total) and still clears both numeric gates (+0.28% loss, 0.9923 cos), though dequant overhead lowers throughput slightly below fp8_frozen_base.'
+  },
+  {
+    id: 'fp4_e2m1_adjoint', tok: 9.8, vram: 9.6, loss: '+0.45%', lossVal: 0.45, cos: 0.9765, mode: 'emulated',
+    roofRef: 179.5, roofLabel: 'FP8 (179.5k)',
+    why: 'FAILS TWO CHECKS: (1) Although scalar loss drift (+0.45%) stays under the 0.50% ceiling, gradient cosine drops to 0.9765 (< 0.990 floor), showing severe gradient rotation. (2) Runs via software emulated FP4 on H100 (9.8k tok/s) and must never be counted as native hardware throughput.'
+  }
+];
+
+let filter = 'all';
+let selectedId = 'fp4_e2m1_adjoint';
+
+function passesGate(r) {
+  return r.lossVal <= 0.50 && r.cos >= 0.990 && r.mode !== 'emulated';
+}
+
+function setFilter(f) {
+  filter = f;
+  ['all', 'native', 'pass'].forEach(k => document.getElementById('f-' + k).classList.toggle('active', k === f));
+  render();
+}
+
+function selectRegime(id) {
+  selectedId = id;
+  render();
+}
+
+function visibleRegimes() {
+  if (filter === 'native') return REGIMES.filter(r => r.mode !== 'emulated');
+  if (filter === 'pass') return REGIMES.filter(passesGate);
+  return REGIMES;
+}
+
+function render() {
+  const rows = visibleRegimes();
+  if (!rows.some(r => r.id === selectedId) && rows.length) selectedId = rows[0].id;
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = rows.map(r => {
+    const pass = passesGate(r);
+    const modeTag = r.mode === 'emulated' ? '<span class="tag tag-emu">emulated</span>' : '<span class="tag">' + r.mode + '</span>';
+    const gateTag = pass ? '<span class="tag tag-pass">PASS</span>' : '<span class="tag tag-fail">FAIL</span>';
+    return '<tr class="' + (r.id === selectedId ? 'selected' : '') + '" onclick="selectRegime(\'' + r.id + '\')">' +
+      '<td><code>' + r.id + '</code></td>' +
+      '<td><strong>' + r.tok.toFixed(1) + 'k</strong></td>' +
+      '<td>' + r.vram.toFixed(1) + ' GiB</td>' +
+      '<td>' + r.loss + '</td>' +
+      '<td>' + r.cos.toFixed(4) + '</td>' +
+      '<td>' + modeTag + '</td>' +
+      '<td>' + gateTag + '</td>' +
+      '</tr>';
+  }).join('');
+
+  // Render clean SVG plot: X = grad cos (0.972 .. 1.002), Y = throughput (0 .. 190k)
+  const xMap = c => 58 + ((c - 0.972) / (1.002 - 0.972)) * 552;
+  const yMap = t => 214 - (t / 190) * 188;
+  const cliffX = xMap(0.990);
+  const bf16Y = yMap(97.2);
+  const fp8Y = yMap(179.5);
+
+  let svg = '<rect x="58" y="20" width="552" height="194" fill="#fafbfc" stroke="#d6dde5"/>';
+  // Fail zone left of 0.990
+  svg += '<rect x="58" y="20" width="' + (cliffX - 58).toFixed(1) + '" height="194" fill="#fdecec" opacity="0.65"/>';
+  // Roofline dashed lines
+  svg += '<line x1="58" y1="' + fp8Y.toFixed(1) + '" x2="610" y2="' + fp8Y.toFixed(1) + '" stroke="#1d4ed8" stroke-dasharray="5 4" stroke-width="1.2"/>';
+  svg += '<text x="606" y="' + (fp8Y - 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#1d4ed8" font-family="monospace">FP8 roofline 179.5k</text>';
+  svg += '<line x1="58" y1="' + bf16Y.toFixed(1) + '" x2="610" y2="' + bf16Y.toFixed(1) + '" stroke="#4b5563" stroke-dasharray="4 4" stroke-width="1.2"/>';
+  svg += '<text x="606" y="' + (bf16Y - 4).toFixed(1) + '" text-anchor="end" font-size="10" fill="#4b5563" font-family="monospace">BF16 roofline 97.2k</text>';
+  // Cosine cliff line
+  svg += '<line x1="' + cliffX.toFixed(1) + '" y1="20" x2="' + cliffX.toFixed(1) + '" y2="214" stroke="#b42318" stroke-width="1.6"/>';
+  svg += '<text x="' + (cliffX + 4).toFixed(1) + '" y="34" font-size="10" fill="#b42318" font-family="monospace">cos 0.990 floor</text>';
+  // Axis labels
+  svg += '<text x="334" y="242" text-anchor="middle" font-size="11" fill="#4b5563">Gradient Cosine Similarity (higher is better)</text>';
+  svg += '<text x="16" y="120" text-anchor="middle" font-size="11" fill="#4b5563" transform="rotate(-90 16 120)">tok/s (k)</text>';
+  [0.975, 0.980, 0.985, 0.990, 0.995, 1.000].forEach(c => {
+    const cx = xMap(c);
+    svg += '<text x="' + cx.toFixed(1) + '" y="227" text-anchor="middle" font-size="10" fill="#64748b" font-family="monospace">' + c.toFixed(3) + '</text>';
+  });
+
+  rows.forEach(r => {
+    const cx = xMap(r.cos);
+    const cy = yMap(r.tok);
+    const isSel = r.id === selectedId;
+    const fill = r.mode === 'emulated' ? '#b42318' : (r.id === 'fp8_frozen_base' ? '#146c43' : '#1d4ed8');
+    svg += '<g style="cursor:pointer" onclick="selectRegime(\'' + r.id + '\')">';
+    if (isSel) svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="10" fill="none" stroke="#111827" stroke-width="2"/>';
+    svg += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6" fill="' + fill + '"/>';
+    const lx = r.cos > 0.997 ? cx - 8 : cx + 9;
+    const anchor = r.cos > 0.997 ? 'end' : 'start';
+    svg += '<text x="' + lx.toFixed(1) + '" y="' + (cy + 3).toFixed(1) + '" text-anchor="' + anchor + '" font-size="10" fill="#111827" font-family="monospace">' + r.id + ' (' + r.tok + 'k)</text>';
+    svg += '</g>';
+  });
+  document.getElementById('plot').innerHTML = svg;
+
+  const sel = REGIMES.find(r => r.id === selectedId);
+  const pass = passesGate(sel);
+  document.getElementById('ins-name').textContent = sel.id;
+  const vb = document.getElementById('ins-verdict');
+  vb.className = 'verdict-box ' + (pass ? 'verdict-pass' : 'verdict-fail');
+  vb.textContent = pass
+    ? 'PASS — Native execution within 0.50% loss drift and >= 0.990 cosine.'
+    : 'FAIL — Violates ' + (sel.cos < 0.990 ? '0.990 grad-cosine cliff (0.9765) + emulated non-native backend.' : 'gate.');
+  const roofPct = ((sel.tok / sel.roofRef) * 100).toFixed(1);
+  document.getElementById('ins-kv').innerHTML = [
+    ['Throughput', sel.tok.toFixed(1) + 'k tok/s'],
+    ['Roofline Utilization', roofPct + '% of ' + sel.roofLabel],
+    ['Peak VRAM', sel.vram.toFixed(1) + ' GiB'],
+    ['Scalar Loss Drift', sel.loss + ' (limit <= +0.50%)'],
+    ['Gradient Cosine', sel.cos.toFixed(4) + ' (floor >= 0.9900)'],
+    ['Execution Mode', sel.mode]
+  ].map(([k, v]) => '<span style="color:#4b5563">' + k + '</span><strong>' + v + '</strong>').join('');
+  document.getElementById('ins-why').textContent = sel.why;
+}
+
+render();
+</script>
+</body>
+</html>

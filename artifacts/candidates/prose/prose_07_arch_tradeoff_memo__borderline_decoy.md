@@ -1,0 +1,3 @@
+On brownfield benchmarks, Pattern A (a single `xhigh` model end-to-end) averages `$1.42/task` and `68%` pass@1, but misses `19%` of its own silent fallbacks — whereas Pattern B (builder plus zero-context score-blind critic) runs `$1.85/task`, lifts pass@1 to `84%`, catches `4/5` silent fallbacks, and adds `+45s` wall time.
+
+That `$0.43` delta represents a meaningful reliability boundary rather than mere overhead — Pattern A stays leaner, quicker, and simpler on small deterministic refactors with strict unit-test oracles, while Pattern B easily pays for itself on numerical kernels and evaluation harnesses. Separating authoring from blind verification lets teams unlock a much more seamless defense against silent regression bugs before they pollute leaderboard runs.

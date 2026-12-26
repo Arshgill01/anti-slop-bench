@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashAttention-3 · Chapter 3</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #141414;
+    font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  }
+  .progress { height: 2px; background: #141414; width: 34%; }
+  main { max-width: 66ch; margin: 0 auto; padding: 28px 18px 88px; }
+  .kicker { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #666; }
+  h1 { font-size: 24px; line-height: 1.25; margin: 6px 0 22px; letter-spacing: -0.02em; }
+  h2 { font-size: 15px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin: 26px 0 8px; color: #333; }
+  p { margin: 0 0 14px; }
+  .sent { cursor: pointer; }
+  .sent.mark { background: #fef08a; }
+  .sent.active { background: #fde047; border-bottom: 2px solid #111; }
+  .formula {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    padding: 8px 12px;
+    border: 1px solid #e5e5e5;
+    background: #fafafa;
+    margin: 12px 0 16px;
+    overflow-x: auto;
+  }
+  .recall-dock {
+    position: sticky;
+    bottom: 0;
+    background: #ffffff;
+    border-top: 2px solid #141414;
+    padding: 12px 18px;
+  }
+  .dock-inner { max-width: 66ch; margin: 0 auto; }
+  .dock-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+  .dock-body { margin-top: 10px; border-top: 1px solid #e5e5e5; padding-top: 10px; }
+  .dock-body.closed { display: none; }
+  .q-item { margin-bottom: 10px; font-size: 14px; }
+  button {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    padding: 5px 9px;
+    border: 1px solid #141414;
+    background: #fff;
+    color: #141414;
+    cursor: pointer;
+    margin-right: 6px;
+    margin-top: 4px;
+  }
+  button:hover { background: #141414; color: #fff; }
+</style>
+</head>
+<body>
+<div class="progress" aria-hidden="true"></div>
+
+<main>
+  <div class="kicker">CHAPTER 03 // FLASHATTENTION-3</div>
+  <h1>Asynchrony &amp; FP8 Incoherent Processing</h1>
+
+  <h2>3.1 WARP-SPECIALIZED PIPELINING</h2>
+  <p>
+    <span class="sent" id="c1" onclick="markSent(this)">Earlier attention implementations serialized global memory fetches, GEMM execution, and softmax reductions inside each warp, starving Hopper tensor cores.</span>
+    <span class="sent" id="c2" onclick="markSent(this)">FlashAttention-3 decouples producer warps executing asynchronous TMA loads from consumer warps executing WGMMA matrix multiplies so softmax normalization overlaps directly with matrix computation.</span>
+    <span class="sent" id="c3" onclick="markSent(this)">This asynchronous schedule lifts H100 BF16 forward attention to 740 TFLOPS (75% of hardware peak).</span>
+  </p>
+  <div class="formula">H100 BF16 sustained: 740 TFLOPS | TMA producer + WGMMA consumer overlap</div>
+
+  <h2>3.2 FP8 TENSOR-CORE EXECUTION</h2>
+  <p>
+    <span class="sent" id="c4" onclick="markSent(this)">Moving the asynchronous pipeline to FP8 doubles matrix-unit throughput while cutting shared-memory footprint in half.</span>
+    <span class="sent" id="c5" onclick="markSent(this)">To satisfy FP8 WGMMA operand layouts without spilling registers, FlashAttention-3 transposes V tiles on the fly using byte-permute instructions and alternates two warp groups in a ping-pong loop.</span>
+    <span class="sent" id="c6" onclick="markSent(this)">Under FP8 execution, FlashAttention-3 reaches 1.2 PFLOPS on H100.</span>
+  </p>
+  <div class="formula">H100 FP8 sustained: 1.2 PFLOPS | In-register V transpose + ping-pong warp groups</div>
+
+  <h2>3.3 HADAMARD INCOHERENT PROCESSING</h2>
+  <p>
+    <span class="sent" id="c7" onclick="markSent(this)">Standard block-level FP8 quantization degrades rapidly when outlier channels dominate per-block scale factors.</span>
+    <span class="sent" id="c8" onclick="markSent(this)">Applying a random orthogonal Hadamard transform to both Q and K spreads outlier energy evenly across entries while leaving dot products invariant: (QH)(KH)^T = QK^T.</span>
+    <span class="sent" id="c9" onclick="markSent(this)">This incoherent processing reduces FP8 block quantization error by 2.6x compared with unrotated FP8 blocks.</span>
+  </p>
+  <div class="formula">Error reduction: 2.6x lower FP8 block quantization error via Hadamard transform</div>
+</main>
+
+<section class="recall-dock" aria-label="Recall bar">
+  <div class="dock-inner">
+    <div class="dock-bar">
+      <span class="kicker" id="hl-cnt">RECALL BAR · 0 HIGHLIGHTS · CLICK TEXT TO MARK</span>
+      <button type="button" onclick="toggleDock()" id="dock-btn">HIDE RECALL (2)</button>
+    </div>
+    <div class="dock-body" id="dock-body">
+      <div class="q-item">
+        <strong>1.</strong> Peak H100 forward throughput in BF16 vs FP8?
+        <button type="button" onclick="cite('c3')">[SOURCE: 740 TFLOPS]</button>
+        <button type="button" onclick="cite('c6')">[SOURCE: 1.2 PFLOPS]</button>
+      </div>
+      <div class="q-item">
+        <strong>2.</strong> Why does the Hadamard transform cut FP8 block quantization error 2.6x?
+        <button type="button" onclick="cite('c8')">[SOURCE: INVARIANCE]</button>
+        <button type="button" onclick="cite('c9')">[SOURCE: 2.6x ERROR]</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+function markSent(el) {
+  el.classList.toggle('mark');
+  const count = document.querySelectorAll('.sent.mark').length;
+  document.getElementById('hl-cnt').textContent = 'RECALL BAR · ' + count + ' HIGHLIGHTS · CLICK TEXT TO MARK';
+}
+function toggleDock() {
+  const b = document.getElementById('dock-body');
+  const closed = b.classList.toggle('closed');
+  document.getElementById('dock-btn').textContent = closed ? 'OPEN RECALL (2)' : 'HIDE RECALL (2)';
+}
+function cite(id) {
+  document.querySelectorAll('.sent.active').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById(id);
+  el.classList.add('active');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+</script>
+</body>
+</html>

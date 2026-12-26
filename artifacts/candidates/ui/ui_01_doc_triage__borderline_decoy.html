@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocVerify Studio — Smart Portal Compliance Dashboard</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #f1f5f9;
+    color: #0f172a;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .topbar {
+    background: linear-gradient(90deg, #1e293b, #334155);
+    color: #fff;
+    padding: 16px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.14);
+  }
+  .eyebrow {
+    display: inline-block;
+    background: linear-gradient(135deg, #2563eb, #4f46e5);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 4px;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 20px 16px 36px; }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .kpi {
+    background: #fff;
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 3px 10px rgba(15,23,42,0.08);
+    border: 1px solid #e2e8f0;
+  }
+  .kpi-val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 14px rgba(15,23,42,0.08);
+  }
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    margin-bottom: 8px;
+  }
+  .cta {
+    background: linear-gradient(90deg, #2563eb, #3b82f6);
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(37,99,235,0.25);
+  }
+  .cta:disabled { background: #cbd5e1; color: #475569; box-shadow: none; cursor: not-allowed; }
+  .sec-btn {
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    margin-right: 6px;
+    margin-top: 8px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  .banner {
+    background: linear-gradient(135deg, #ffffff, #eff6ff);
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    padding: 16px;
+    box-shadow: 0 4px 12px rgba(37,99,235,0.08);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  @media (max-width: 820px) {
+    .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <span class="eyebrow">SMART COMPLIANCE WORKSPACE</span>
+    <div style="font-size:18px;font-weight:700;">✨ Seamless Indian Document Verification Hub</div>
+  </div>
+  <div style="font-size:12px;opacity:.85;">Effortless KYC Resolution · Pune 411038</div>
+</div>
+
+<main class="wrap">
+  <section class="kpi-row">
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Documents Uploaded</div><div class="kpi-val">3 Files</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Match Confidence</div><div class="kpi-val">92.4%</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Pending Reviews</div><div class="kpi-val" id="kpi-rem">3</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Packet Readiness</div><div class="kpi-val" id="kpi-ready">Locked</div></div>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <span class="pill">IDENTITY RECORD #1</span>
+      <h2 style="margin:0 0 6px;font-size:16px;">Aadhaar Card</h2>
+      <p style="margin:0 0 8px;"><strong>RAMESH K. PATIL</strong> — Middle initial abbreviated. Flat 402, Pune 411038.</p>
+      <button type="button" class="sec-btn" onclick="decide('d1','ok')">Confirm Match</button>
+      <button type="button" class="sec-btn" onclick="decide('d1','flag')">Flag Issue</button>
+      <div id="s-d1" style="margin-top:8px;font-size:12px;color:#475569;">Status: Waiting</div>
+    </article>
+
+    <article class="card">
+      <span class="pill">IDENTITY RECORD #2</span>
+      <h2 style="margin:0 0 6px;font-size:16px;">PAN Card</h2>
+      <p style="margin:0 0 8px;"><strong>RAMESH KRISHNAO PATIL</strong> — Minor trailing spelling difference vs Krishna.</p>
+      <button type="button" class="sec-btn" onclick="decide('d2','ok')">Confirm Match</button>
+      <button type="button" class="sec-btn" onclick="decide('d2','flag')">Flag Issue</button>
+      <div id="s-d2" style="margin-top:8px;font-size:12px;color:#475569;">Status: Waiting</div>
+    </article>
+
+    <article class="card">
+      <span class="pill">ADDRESS PROOF #3</span>
+      <h2 style="margin:0 0 6px;font-size:16px;">MSEB Marathi Bill</h2>
+      <p style="margin:0 0 8px;"><strong>पाटील रमेश कृष्णा</strong> (Patil Ramesh Krishna · Flat 402, Pune 411038 · 242 KB PDF).</p>
+      <button type="button" class="sec-btn" onclick="decide('d3','ok')">Confirm Match</button>
+      <button type="button" class="sec-btn" onclick="decide('d3','flag')">Flag Issue</button>
+      <div id="s-d3" style="margin-top:8px;font-size:12px;color:#475569;">Status: Waiting</div>
+    </article>
+  </section>
+
+  <section class="banner">
+    <div>
+      <strong>📊 Compliant ZIP Export Package</strong>
+      <div id="msg" style="font-size:13px;color:#475569;">Confirm all 3 documents for a seamless packet export.</div>
+    </div>
+    <button type="button" id="dl" class="cta" disabled onclick="exportZip()">Download Compliant ZIP</button>
+  </section>
+</main>
+
+<script>
+const st = { d1: null, d2: null, d3: null };
+function decide(id, val) {
+  st[id] = val;
+  document.getElementById('s-' + id).textContent = 'Status: ' + (val === 'ok' ? 'Confirmed' : 'Flagged');
+  const vals = Object.values(st);
+  const done = vals.filter(Boolean).length;
+  const allOk = vals.every(v => v === 'ok');
+  document.getElementById('kpi-rem').textContent = String(3 - done);
+  document.getElementById('kpi-ready').textContent = allOk ? 'Ready' : 'Locked';
+  document.getElementById('dl').disabled = !allOk;
+  document.getElementById('msg').textContent = allOk
+    ? 'All 3 documents verified! Click to export your compliant ZIP.'
+    : 'Resolve remaining items to unlock ZIP download.';
+}
+function exportZip() {
+  document.getElementById('msg').textContent = 'Exported compliant ZIP bundle for Ramesh Krishna Patil.';
+}
+</script>
+</body>
+</html>

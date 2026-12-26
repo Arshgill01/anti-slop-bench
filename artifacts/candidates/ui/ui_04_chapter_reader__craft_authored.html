@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter 3 — FlashAttention-3: Asynchrony & FP8 Incoherent Processing</title>
+<style>
+  :root {
+    --page: #faf8f3;
+    --ink: #1e1d1a;
+    --muted: #625e54;
+    --rule: #e4ded0;
+    --hl: #fde68a;
+    --hl-jump: #f59e0b;
+    --accent: #7c3f1d;
+    --panel: #f4f0e6;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 17px/1.72 Georgia, "Iowan Old Style", "Times New Roman", serif;
+  }
+  .topbar {
+    border-bottom: 1px solid var(--rule);
+    padding: 12px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--muted);
+  }
+  .topbar button {
+    font: inherit;
+    padding: 6px 11px;
+    border: 1px solid var(--rule);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .layout {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 68ch) minmax(260px, 340px);
+    justify-content: center;
+    gap: 42px;
+    align-items: start;
+  }
+  .layout.solo { grid-template-columns: minmax(0, 68ch); }
+  article header { margin-bottom: 24px; border-bottom: 1px solid var(--rule); padding-bottom: 16px; }
+  .chapter-label { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: 28px; line-height: 1.25; margin: 6px 0 8px; font-weight: 600; }
+  h2 { font-size: 19px; margin: 28px 0 10px; font-weight: 600; }
+  p { margin: 0 0 16px; }
+  .claim { cursor: pointer; border-radius: 2px; transition: background 150ms ease; }
+  .claim:hover { background: #f3ead3; }
+  .claim.user-hl { background: var(--hl); }
+  .claim.jump-hl { background: var(--hl); outline: 2px solid var(--hl-jump); padding: 1px 2px; }
+  .eq {
+    margin: 14px 0 18px;
+    padding: 11px 14px;
+    background: #f3efe6;
+    border-left: 3px solid var(--accent);
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-x: auto;
+  }
+  aside {
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 16px;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    position: sticky;
+    top: 18px;
+  }
+  aside.hidden { display: none; }
+  .recall-title { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; }
+  .q-card {
+    background: var(--page);
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .q-card p { margin: 0 0 8px; font-size: 13px; }
+  .q-ans { display: none; font-size: 13px; color: var(--ink); border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 8px; }
+  .q-ans.show { display: block; }
+  .q-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .q-actions button {
+    font: 12px/1.3 -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 5px 9px;
+    border: 1px solid var(--rule);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .q-actions button.jump { border-color: var(--accent); color: var(--accent); }
+  .hl-count { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  @media (max-width: 960px) {
+    .topbar { padding: 10px 14px; }
+    .layout { grid-template-columns: 1fr; padding: 18px 16px 40px; gap: 22px; }
+    aside { position: static; }
+    h1 { font-size: 23px; }
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>Chapter 3 · FlashAttention-3 (click any sentence to highlight)</div>
+  <div>
+    <span id="hl-status" style="margin-right:10px;">0 highlights</span>
+    <button type="button" id="toggle-drawer" onclick="toggleDrawer()">Hide Recall Panel</button>
+  </div>
+</div>
+
+<div class="layout" id="layout">
+  <article>
+    <header>
+      <div class="chapter-label">Chapter 3 · Hopper Architecture &amp; Quantized Attention</div>
+      <h1>FlashAttention-3: Asynchrony &amp; FP8 Incoherent Processing</h1>
+      <div style="font:13px/1.4 -apple-system,sans-serif;color:#625e54;">Reading progress resumed at Section 3.1 · ~3 min read</div>
+    </header>
+
+    <h2>3.1 Warp-Specialized Producer-Consumer Asynchrony</h2>
+    <p>
+      <span class="claim" id="s1" onclick="toggleHighlight(this)">Previous FlashAttention kernels left Hopper tensor cores idle while waiting on global-to-shared memory transfers and non-matmul softmax instructions.</span>
+      <span class="claim" id="s2" onclick="toggleHighlight(this)">By splitting thread blocks into asynchronous producer warps issuing Tensor Memory Accelerator (TMA) loads and consumer warps executing WGMMA matrix multiplies, FlashAttention-3 overlaps softmax scaling directly behind GEMM issue latency.</span>
+      <span class="claim" id="s3" onclick="toggleHighlight(this)">On an H100 SXM5 GPU, this two-stage warp-specialized pipeline reaches 740 TFLOPS in BF16 (75% of theoretical maximum utilization), up from roughly 35% for FlashAttention-2.</span>
+    </p>
+    <div class="eq">BF16 forward throughput (H100 SXM5): 740 TFLOPS (75% hardware peak)</div>
+
+    <h2>3.2 Low-Precision FP8 Tensor-Core Pipeline</h2>
+    <p>
+      <span class="claim" id="s4" onclick="toggleHighlight(this)">Extending the asynchronous pipeline to FP8 doubles tensor-core throughput ceilings while halving activation bandwidth between SRAM and HBM.</span>
+      <span class="claim" id="s5" onclick="toggleHighlight(this)">Because WGMMA FP8 instructions require transposed accumulator layouts that clash with standard softmax row reductions, FlashAttention-3 repacks register tiles in-place before writing back to shared memory.</span>
+      <span class="claim" id="s6" onclick="toggleHighlight(this)">With ping-pong scheduling across warp groups, FP8 forward attention sustains 1.2 PFLOPS on H100 without saturating register file pressure.</span>
+    </p>
+    <div class="eq">FP8 forward throughput (H100 SXM5): 1.2 PFLOPS (~1.62x over BF16 FA-3)</div>
+
+    <h2>3.3 Incoherent Processing via Block Hadamard Transform</h2>
+    <p>
+      <span class="claim" id="s7" onclick="toggleHighlight(this)">Naive per-block FP8 quantization suffers sharp numerical error whenever individual channels in query or key tensors contain large outlier spikes.</span>
+      <span class="claim" id="s8" onclick="toggleHighlight(this)">Multiplying Q and K by a random orthogonal Hadamard matrix spreads outlier energy uniformly across dimensions while preserving the exact inner product QK^T.</span>
+      <span class="claim" id="s9" onclick="toggleHighlight(this)">In empirical H100 ablations, applying incoherent processing via the Hadamard transform reduces block quantization error by 2.6x compared to baseline FP8 quantization at negligible arithmetic overhead.</span>
+    </p>
+    <div class="eq">QK^T = (Q H)(K H)^T  =&gt;  2.6x lower FP8 block quantization RMSE</div>
+  </article>
+
+  <aside id="recall-panel" aria-label="Source-linked recall check">
+    <h3 class="recall-title">Source-Linked Recall (2)</h3>
+
+    <div class="q-card">
+      <p><strong>Q1.</strong> What BF16 and FP8 forward throughput does FlashAttention-3 reach on H100?</p>
+      <div class="q-actions">
+        <button type="button" onclick="toggleAns('a1')">Show Answer</button>
+        <button type="button" class="jump" onclick="jumpTo('s3')">Jump to BF16</button>
+        <button type="button" class="jump" onclick="jumpTo('s6')">Jump to FP8</button>
+      </div>
+      <div class="q-ans" id="a1">740 TFLOPS in BF16 (75% utilization) and 1.2 PFLOPS in FP8 via warp-specialized TMA + ping-pong WGMMA scheduling.</div>
+    </div>
+
+    <div class="q-card">
+      <p><strong>Q2.</strong> How does incoherent processing cut FP8 block quantization error, and by how much?</p>
+      <div class="q-actions">
+        <button type="button" onclick="toggleAns('a2')">Show Answer</button>
+        <button type="button" class="jump" onclick="jumpTo('s9')">Jump to Source Sentence</button>
+      </div>
+      <div class="q-ans" id="a2">Rotating Q and K with an orthogonal Hadamard transform spreads channel outliers uniformly without changing QK^T, reducing block quantization error by 2.6x.</div>
+    </div>
+
+    <div class="hl-count" id="jump-note">Select any Jump button to highlight its exact supporting sentence in the chapter.</div>
+  </aside>
+</div>
+
+<script>
+function toggleHighlight(el) {
+  el.classList.toggle('user-hl');
+  const n = document.querySelectorAll('.claim.user-hl').length;
+  document.getElementById('hl-status').textContent = n + (n === 1 ? ' highlight' : ' highlights');
+}
+function toggleDrawer() {
+  const panel = document.getElementById('recall-panel');
+  const layout = document.getElementById('layout');
+  const btn = document.getElementById('toggle-drawer');
+  const hiding = !panel.classList.contains('hidden');
+  panel.classList.toggle('hidden', hiding);
+  layout.classList.toggle('solo', hiding);
+  btn.textContent = hiding ? 'Show Recall Panel (2)' : 'Hide Recall Panel';
+}
+function toggleAns(id) {
+  document.getElementById(id).classList.toggle('show');
+}
+function jumpTo(spanId) {
+  document.querySelectorAll('.claim.jump-hl').forEach(el => el.classList.remove('jump-hl'));
+  const target = document.getElementById(spanId);
+  target.classList.add('jump-hl');
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('jump-note').textContent = 'Highlighted supporting sentence (' + spanId.toUpperCase() + ').';
+}
+</script>
+</body>
+</html>

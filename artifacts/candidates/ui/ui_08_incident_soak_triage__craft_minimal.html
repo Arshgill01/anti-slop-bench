@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dora-daemon v0.4.1 — Soak Findings Console</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #121316;
+    color: #e4e4e7;
+    font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 20px 40px; }
+  .subbar { color: #a1a1aa; font-size: 12px; margin-bottom: 12px; }
+  .head {
+    border-bottom: 1px solid #2e3138;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 { font-size: 15px; margin: 0; color: #fafafa; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    padding: 5px 10px;
+    border: 1px solid #3f444e;
+    background: #1a1c21;
+    color: #e4e4e7;
+    cursor: pointer;
+    margin-right: 6px;
+  }
+  button.on { background: #fafafa; color: #121316; border-color: #fafafa; font-weight: 700; }
+  button.export { background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 700; }
+  .row { border: 1px solid #2e3138; margin-bottom: 8px; background: #181a1f; }
+  .row-head {
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .row-head:hover { background: #1e2128; }
+  .row-body { border-top: 1px solid #2e3138; padding: 10px 12px; background: #14161a; display: none; }
+  .row.open .row-body { display: block; }
+  .hi { color: #f87171; font-weight: 700; }
+  .med { color: #fbbf24; }
+  .lo { color: #a1a1aa; }
+  pre { margin: 8px 0 0; padding: 8px 10px; background: #0c0d10; border: 1px solid #272a31; white-space: pre-wrap; word-break: break-word; color: #d4d4d8; }
+  #exported { margin-top: 14px; border-color: #16a34a; color: #86efac; display: none; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="head">
+    <h1>dora-daemon v0.4.1 // overnight fault-injection soak (4 findings)</h1>
+    <div>
+      <button type="button" id="b-all" class="on" onclick="setF('all')">[ALL 4]</button>
+      <button type="button" id="b-det" onclick="setF('det')">[HIDE FLAKES]</button>
+      <button type="button" class="export" onclick="exportF01()">[EXPORT CONFIRMED F-01 .MD]</button>
+    </div>
+  </div>
+
+  <div class="subbar">FILTERED SUMMARY: 1 confirmed high-severity crash (F-01, 5/5 SIGKILL exit 137) · 1 non-repro flake (F-02, 1/5) · 2 lower-severity findings (F-03, F-04)</div>
+
+  <div id="rows"></div>
+  <pre id="exported" style="display:block;"># Ready Upstream Issue Preview (F-01 — dora-daemon v0.4.1)
+Severity: HIGH | Reproducibility: 5/5 deterministic | Signal: SIGKILL (exit 137)
+Reproducer: dora-soak --target dora-daemon@v0.4.1 --fault sigkill-subscriber --seed 4109 --runs 5
+Trace: subscriber killed while holding shm_ring futex -> publisher hangs >30s -> watchdog abort.
+Click [EXPORT CONFIRMED F-01 .MD] above to generate the finalized upstream markdown dossier.</pre>
+</main>
+
+<script>
+const ITEMS = [
+  { id: 'F-01', sev: 'HIGH', cls: 'hi', repro: '5/5', flake: false, title: 'SHM ring deadlock on SIGKILL (exit 137)',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault sigkill-subscriber --seed 4109 --runs 5',
+    detail: 'Confirmed upstream crash blocker: SIGKILL on subscriber leaves shm_ring mutex locked; publisher deadlocks permanently.' },
+  { id: 'F-02', sev: 'FLAKE', cls: 'med', repro: '1/5', flake: true, title: 'zenoh reconnect latency spike +180ms',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault netem-loss-5pct --runs 5',
+    detail: 'Non-reproducible flake (1/5 runs). Hold for extended soak; do not file upstream yet.' },
+  { id: 'F-03', sev: 'LOW', cls: 'lo', repro: '5/5', flake: false, title: 'YAML parser panic on empty input',
+    cmd: 'dora-daemon --dataflow /dev/null',
+    detail: 'Deterministic startup unwrap() panic on 0-byte YAML input. Low severity.' },
+  { id: 'F-04', sev: 'MED', cls: 'med', repro: '4/5', flake: false, title: 'zombie child process on coordinator drop (PID leak)',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault drop-coordinator --runs 5',
+    detail: 'Leaves defunct child PIDs on abrupt coordinator socket drop in 4/5 runs; daemon remains alive.' }
+];
+
+let flt = 'all';
+let openId = 'F-01';
+
+function setF(f) {
+  flt = f;
+  document.getElementById('b-all').classList.toggle('on', f === 'all');
+  document.getElementById('b-det').classList.toggle('on', f === 'det');
+  render();
+}
+
+function toggle(id) {
+  openId = openId === id ? null : id;
+  render();
+}
+
+function render() {
+  const list = flt === 'det' ? ITEMS.filter(x => !x.flake) : ITEMS;
+  document.getElementById('rows').innerHTML = list.map(x =>
+    '<div class="row ' + (x.id === openId ? 'open' : '') + '">' +
+      '<div class="row-head" onclick="toggle(\'' + x.id + '\')">' +
+        '<span><strong class="' + x.cls + '">' + x.id + '</strong> ' + x.title + '</span>' +
+        '<span class="' + x.cls + '">[' + x.sev + ' | ' + x.repro + ']</span>' +
+      '</div>' +
+      '<div class="row-body">' +
+        '<div>' + x.detail + '</div>' +
+        '<pre>$ ' + x.cmd + '</pre>' +
+      '</div>' +
+    '</div>'
+  ).join('');
+}
+
+function exportF01() {
+  const box = document.getElementById('exported');
+  box.style.display = 'block';
+  box.textContent =
+    '## dora-daemon v0.4.1 — F-01 SHM ring deadlock on SIGKILL\n' +
+    '- Repro rate: 5/5 deterministic (exit 137)\n' +
+    '- Command: dora-soak --target dora-daemon@v0.4.1 --fault sigkill-subscriber --seed 4109 --runs 5\n' +
+    '- Filtered out: F-02 (1/5 flake), F-03 (low severity), F-04 (non-crash PID leak).';
+}
+
+render();
+</script>
+</body>
+</html>

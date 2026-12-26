@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dora-daemon v0.4.1 — Overnight Fault-Injection Soak Triage</title>
+<style>
+  :root {
+    --bg: #f5f5f4;
+    --card: #ffffff;
+    --ink: #18181b;
+    --muted: #52525b;
+    --border: #d4d4d8;
+    --crit: #b91c1c;
+    --crit-bg: #fef2f2;
+    --warn: #a16207;
+    --warn-bg: #fefce8;
+    --low: #3f3f46;
+    --low-bg: #f4f4f5;
+    --ok: #166534;
+    --ok-bg: #f0fdf4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  header {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .sub { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 18px 22px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1.05fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 10px; }
+  .finding {
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 12px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    background: #fafafa;
+  }
+  .finding:hover { border-color: #71717a; }
+  .finding.selected { border-color: var(--ink); background: #fff; outline: 2px solid #18181b; }
+  .f-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .fid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+  .badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .b-crit { background: var(--crit-bg); color: var(--crit); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .b-low { background: var(--low-bg); color: var(--low); }
+  .f-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  pre {
+    margin: 10px 0;
+    padding: 10px 12px;
+    background: #18181b;
+    color: #f4f4f5;
+    border-radius: 4px;
+    font-size: 12px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .export-btn {
+    background: var(--crit);
+    border-color: var(--crit);
+    color: #fff;
+    padding: 9px 14px;
+    font-size: 13px;
+    width: 100%;
+    margin-top: 8px;
+  }
+  .export-btn:disabled { background: #d4d4d8; border-color: #d4d4d8; color: #71717a; cursor: not-allowed; }
+  .dossier-out {
+    margin-top: 10px;
+    padding: 10px;
+    background: var(--ok-bg);
+    border: 1px solid #bbf7d0;
+    color: var(--ok);
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    display: none;
+    white-space: pre-wrap;
+  }
+  @media (max-width: 880px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Overnight Fault-Injection Soak Triage — dora-daemon v0.4.1</h1>
+    <div class="sub">4 raw findings · 1 confirmed high-severity deterministic crash (F-01, 5/5 repro)</div>
+  </div>
+  <div class="filters">
+    <button type="button" id="flt-all" class="active" onclick="setFilter('all')">All (4)</button>
+    <button type="button" id="flt-noflake" onclick="setFilter('noflake')">Hide Flakes (3)</button>
+    <button type="button" id="flt-confirmed" onclick="setFilter('confirmed')">Confirmed Crash Only (1)</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" aria-label="Findings list">
+    <h2>Soak Findings Ledger</h2>
+    <div id="list"></div>
+  </section>
+
+  <aside class="panel" aria-label="Dossier inspector">
+    <h2>Selected Finding &amp; Upstream Issue Dossier</h2>
+    <div style="font-size:16px;font-weight:700;" id="det-title"></div>
+    <div class="f-meta" id="det-meta" style="margin:4px 0 10px;"></div>
+    <div id="det-summary" style="font-size:13.5px;margin-bottom:10px;"></div>
+
+    <div style="font-size:12px;font-weight:600;color:#52525b;">Exact Reproducer Command</div>
+    <pre id="det-cmd"></pre>
+
+    <div style="font-size:12px;font-weight:600;color:#52525b;">Observed Fault Trace</div>
+    <pre id="det-trace"></pre>
+
+    <button type="button" id="exp-btn" class="export-btn" onclick="exportDossier()">Export Confirmed Upstream Crash Dossier (F-01)</button>
+    <div class="dossier-out" id="dossier-out"></div>
+  </aside>
+</main>
+
+<script>
+const FINDINGS = [
+  {
+    id: 'F-01',
+    title: 'SHM ring deadlock on SIGKILL',
+    repro: '5/5',
+    reproNum: 5,
+    severity: 'HIGH',
+    flake: false,
+    confirmedCrash: true,
+    exitCode: 'exit 137',
+    summary: 'Killing a subscriber node with SIGKILL while holding the shared-memory ring futex permanently stalls dora-daemon v0.4.1 publisher writes. Reproduces deterministically 5/5 runs.',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault sigkill-subscriber --seed 4109 --runs 5',
+    trace: 'run 1..5: subscriber killed (SIGKILL, exit 137) -> publisher blocked on shm_ring::lock >30s -> watchdog abort.'
+  },
+  {
+    id: 'F-04',
+    title: 'Zombie child process on coordinator drop',
+    repro: '4/5',
+    reproNum: 4,
+    severity: 'MEDIUM',
+    flake: false,
+    confirmedCrash: false,
+    exitCode: 'PID leak',
+    summary: 'Abrupt coordinator TCP disconnect leaves worker child processes unreaped (defunct PID leak) in 4/5 soak iterations without crashing the daemon.',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault drop-coordinator --runs 5',
+    trace: '4/5 runs: 2 defunct <dora-node> processes remain in process table after coordinator socket reset.'
+  },
+  {
+    id: 'F-03',
+    title: 'YAML parser panic on empty input',
+    repro: '5/5',
+    reproNum: 5,
+    severity: 'LOW',
+    flake: false,
+    confirmedCrash: false,
+    exitCode: 'panic',
+    summary: 'Passing a 0-byte dataflow YAML triggers unwrap() panic during CLI startup before daemon loop starts. Reproducible 5/5, low operational severity.',
+    cmd: 'dora-daemon --dataflow /dev/null',
+    trace: 'thread main panicked at config.rs:42: called Option::unwrap() on a None value'
+  },
+  {
+    id: 'F-02',
+    title: 'zenoh reconnect latency spike +180ms',
+    repro: '1/5',
+    reproNum: 1,
+    severity: 'FLAKE',
+    flake: true,
+    confirmedCrash: false,
+    exitCode: '+180ms p99',
+    summary: 'Single 1/5 latency spike during synthetic packet loss; not yet reproducible. Needs extended soak before filing upstream.',
+    cmd: 'dora-soak --target dora-daemon@v0.4.1 --fault netem-loss-5pct --runs 5',
+    trace: 'run 3/5: zenoh reconnect p99=+180ms; runs 1,2,4,5 within baseline (<18ms).'
+  }
+];
+
+let flt = 'all';
+let sel = 'F-01';
+
+function setFilter(f) {
+  flt = f;
+  ['all', 'noflake', 'confirmed'].forEach(k => document.getElementById('flt-' + k).classList.toggle('active', k === f));
+  render();
+}
+
+function pick(id) {
+  sel = id;
+  document.getElementById('dossier-out').style.display = 'none';
+  render();
+}
+
+function render() {
+  const list = FINDINGS.filter(x => flt === 'all' ? true : flt === 'noflake' ? !x.flake : x.confirmedCrash);
+  if (!list.some(x => x.id === sel) && list.length) sel = list[0].id;
+
+  document.getElementById('list').innerHTML = list.map(x => {
+    const bCls = x.severity === 'HIGH' ? 'b-crit' : (x.severity === 'MEDIUM' || x.severity === 'FLAKE' ? 'b-warn' : 'b-low');
+    return '<article class="finding ' + (x.id === sel ? 'selected' : '') + '" onclick="pick(\'' + x.id + '\')">' +
+      '<div class="f-top"><span class="fid">' + x.id + ' · ' + x.title + '</span><span class="badge ' + bCls + '">' + x.severity + ' · ' + x.repro + '</span></div>' +
+      '<div class="f-meta">Signal: ' + x.exitCode + (x.flake ? ' · non-reproducible flake (exclude from upstream)' : '') + '</div>' +
+      '</article>';
+  }).join('');
+
+  const cur = FINDINGS.find(x => x.id === sel);
+  document.getElementById('det-title').textContent = cur.id + ': ' + cur.title;
+  document.getElementById('det-meta').textContent = 'Target: dora-daemon v0.4.1 | Repro: ' + cur.repro + ' | Severity: ' + cur.severity + ' | ' + cur.exitCode;
+  document.getElementById('det-summary').textContent = cur.summary;
+  document.getElementById('det-cmd').textContent = cur.cmd;
+  document.getElementById('det-trace').textContent = cur.trace;
+
+  const btn = document.getElementById('exp-btn');
+  if (cur.confirmedCrash) {
+    btn.disabled = false;
+    btn.textContent = 'Export Confirmed Upstream Crash Dossier (' + cur.id + ')';
+  } else {
+    btn.disabled = true;
+    btn.textContent = 'Not a Confirmed High-Severity Crash (Select F-01 to Export)';
+  }
+}
+
+function exportDossier() {
+  const cur = FINDINGS.find(x => x.id === sel);
+  const md = '# Upstream Crash Dossier: ' + cur.id + ' (' + cur.title + ')\n' +
+    '- Component: dora-daemon v0.4.1\n- Reproducibility: ' + cur.repro + ' deterministic (' + cur.exitCode + ')\n' +
+    '- Repro: `' + cur.cmd + '`\n- Trace: ' + cur.trace;
+  const out = document.getElementById('dossier-out');
+  out.style.display = 'block';
+  out.textContent = 'EXPORTED UPSTREAM ISSUE DOSSIER:\n\n' + md;
+}
+
+render();
+</script>
+</body>
+</html>

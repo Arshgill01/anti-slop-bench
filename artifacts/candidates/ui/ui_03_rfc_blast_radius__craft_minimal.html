@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RFC-4821 Lockout Audit Sheet</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fcfcfc;
+    color: #111;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  }
+  .sheet { max-width: 820px; margin: 0 auto; padding: 22px 16px 40px; }
+  .rule { border-top: 3px solid #111; padding-top: 12px; margin-bottom: 18px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -0.02em; }
+  .stamp {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    border: 2px solid #b91c1c;
+    color: #b91c1c;
+    padding: 3px 8px;
+    align-self: flex-start;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .tbl-wrap { overflow-x: auto; margin: 14px 0 20px; border-top: 1px solid #111; border-bottom: 1px solid #111; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #d4d4d4; }
+  th { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; text-transform: uppercase; color: #555; }
+  tr:last-child td { border-bottom: 0; }
+  .alert { border-left: 3px solid #b91c1c; padding: 8px 12px; background: #fef2f2; margin-bottom: 18px; font-size: 13px; }
+  fieldset { border: 1px solid #111; padding: 14px; margin: 0 0 14px; }
+  legend { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; padding: 0 6px; }
+  .radio-row { display: block; margin-bottom: 8px; cursor: pointer; }
+  .override-fields { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #aaa; display: none; }
+  .override-fields.show { display: block; }
+  input[type="text"] { width: 100%; padding: 6px 8px; border: 1px solid #666; font: inherit; margin: 4px 0 8px; }
+  button {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border: 1px solid #111;
+    background: #111;
+    color: #fff;
+    cursor: pointer;
+  }
+  pre {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    background: #f3f3f3;
+    border: 1px solid #d4d4d4;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <div class="rule">
+    <div>
+      <h1>RFC-4821 — Isolate UPS-B Feeder Breaker (Row 4)</h1>
+      <div class="mono">CONFLICT DETECTED: LOTO-918 (PDU-3A, EXPIRES 18:30 UTC)</div>
+    </div>
+    <div class="stamp">DO NOT APPROVE</div>
+  </div>
+
+  <div class="alert">
+    <strong>Fault path:</strong> <code>UPS-B -&gt; STS-4 -&gt; Rack 4C</code>. Because <code>PDU-3A</code> is locked open under <code>LOTO-918</code>, <strong>Rack 4C (GPU-Cluster-East, 38.4 kW)</strong> has zero failover feed. Isolating UPS-B drops production power immediately.
+  </div>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>Node</th><th>Role</th><th>Current State</th><th>Impact if RFC-4821 Runs Now</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>PDU-3A</code></td><td>Primary Feed A</td><td>LOCKED OPEN (<code>LOTO-918</code>, until 18:30 UTC)</td><td>Cannot accept failover</td></tr>
+        <tr><td><code>UPS-B</code></td><td>Redundant Feed B</td><td>LIVE — carrying sole 38.4 kW load</td><td>Target breaker opened</td></tr>
+        <tr><td><code>STS-4</code></td><td>Static Transfer Switch</td><td>Locked on Feed B</td><td>0 V output on both feeds</td></tr>
+        <tr><td><code>Rack 4C</code></td><td>GPU-Cluster-East</td><td>ONLINE (38.4 kW draw)</td><td>Hard power loss</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <fieldset>
+    <legend>ENGINEER DISPOSITION</legend>
+    <label class="radio-row">
+      <input type="radio" name="disp" value="reschedule" checked onchange="toggleMode()">
+      <strong>Block now &amp; reschedule to 19:00 UTC</strong> (after LOTO-918 clears at 18:30 UTC and PDU-3A re-energizes)
+    </label>
+    <label class="radio-row">
+      <input type="radio" name="disp" value="block" onchange="toggleMode()">
+      <strong>Reject RFC-4821</strong> — return to requester until LOTO-918 closes
+    </label>
+    <label class="radio-row">
+      <input type="radio" name="disp" value="override" onchange="toggleMode()">
+      <strong>Dual-sign override</strong> — requires 2nd badge + mitigation reason
+    </label>
+
+    <div class="override-fields" id="ov-box">
+      <label class="mono">2ND SIGNER BADGE <input type="text" id="ov-badge" placeholder="ENG-4402"></label>
+      <label class="mono">MITIGATION REASON <input type="text" id="ov-reason" placeholder="Rack 4C workloads drained and powered down"></label>
+    </div>
+
+    <button type="button" onclick="commitDisposition()">COMMIT DISPOSITION</button>
+  </fieldset>
+
+  <pre id="out">AUDIT RECORD: Awaiting facilities engineer disposition for RFC-4821.</pre>
+</main>
+
+<script>
+function getMode() {
+  const checked = document.querySelector('input[name="disp"]:checked');
+  return checked ? checked.value : 'reschedule';
+}
+function toggleMode() {
+  document.getElementById('ov-box').classList.toggle('show', getMode() === 'override');
+}
+function commitDisposition() {
+  const m = getMode();
+  const out = document.getElementById('out');
+  if (m === 'reschedule') {
+    out.textContent = 'RECORDED: RFC-4821 BLOCKED -> RESCHEDULED 19:00 UTC (post LOTO-918 expiry on PDU-3A).';
+  } else if (m === 'block') {
+    out.textContent = 'RECORDED: RFC-4821 REJECTED (single-feed risk on UPS-B -> STS-4 -> Rack 4C, 38.4 kW).';
+  } else {
+    const b = document.getElementById('ov-badge').value.trim();
+    const r = document.getElementById('ov-reason').value.trim();
+    if (!b || r.length < 10) {
+      out.textContent = 'ERROR: Dual-sign override requires both 2nd badge and mitigation reason (>= 10 chars).';
+      return;
+    }
+    out.textContent = 'RECORDED: RFC-4821 DUAL-SIGN OVERRIDE | co_signer=' + b + ' | reason=' + r;
+  }
+}
+</script>
+</body>
+</html>

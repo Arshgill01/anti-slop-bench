@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applicant Identity Reconciliation — Case MH-PNQ-411038</title>
+<style>
+  :root {
+    --paper: #f7f4ee;
+    --card: #ffffff;
+    --ink: #1a1917;
+    --muted: #5d5950;
+    --rule: #ddd6c8;
+    --accent: #a64321;
+    --ok: #1f6b43;
+    --ok-bg: #edf7f1;
+    --warn: #8c4a08;
+    --warn-bg: #fdf4e7;
+    --flag: #9e2626;
+    --flag-bg: #fceeee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    border-bottom: 1px solid var(--rule);
+    background: var(--card);
+    padding: 14px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px 18px;
+  }
+  .case-title { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .case-meta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  main {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 20px 24px 36px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.95fr);
+    gap: 22px;
+    align-items: start;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 18px;
+    min-width: 0;
+  }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 12px; }
+  .diff-strip {
+    overflow-x: auto;
+    max-width: 100%;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { background: #f2eee6; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .tok { display: inline-block; padding: 1px 5px; border-radius: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .tok-match { background: var(--ok-bg); color: var(--ok); }
+  .tok-diff { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  .doc-row {
+    border: 1px solid var(--rule);
+    border-radius: 5px;
+    padding: 14px;
+    margin-bottom: 12px;
+    background: #fcfbf8;
+  }
+  .doc-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .doc-name { font-weight: 650; font-size: 15px; }
+  .doc-file { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); }
+  .marathi-box {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border-left: 3px solid var(--accent);
+    background: #f5efe6;
+    font-size: 14px;
+  }
+  .devanagari { font-size: 16px; font-weight: 600; display: block; margin-bottom: 4px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 550;
+    padding: 7px 12px;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  button:hover { border-color: #9e9688; }
+  button[data-active="confirm"] { background: var(--ok); border-color: var(--ok); color: #fff; }
+  button[data-active="flag"] { background: var(--flag); border-color: var(--flag); color: #fff; }
+  .link-btn { border: 0; background: transparent; color: var(--accent); padding: 4px 0; text-decoration: underline; }
+  .gate-status {
+    padding: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--rule);
+    background: var(--warn-bg);
+    color: var(--warn);
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .gate-status.ready { background: var(--ok-bg); color: var(--ok); border-color: #b7dcc6; }
+  .gate-status.blocked { background: var(--flag-bg); color: var(--flag); border-color: #e6bdbd; }
+  .checklist { list-style: none; padding: 0; margin: 0 0 16px; }
+  .checklist li {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--rule);
+    font-size: 13px;
+  }
+  .primary-action {
+    width: 100%;
+    padding: 11px 14px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .primary-action:disabled { background: #c9c2b6; border-color: #c9c2b6; color: #5b574e; cursor: not-allowed; }
+  .audit-log {
+    margin-top: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--muted);
+    background: #f5f2eb;
+    padding: 10px;
+    border-radius: 4px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  @media (max-width: 860px) {
+    header { padding: 12px 14px; }
+    main { grid-template-columns: 1fr; padding: 14px; gap: 14px; }
+    .panel { padding: 14px; }
+    th, td { padding: 8px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="case-title">Name-Mismatch Verification Packet</h1>
+  <div class="case-meta">Applicant #MH-PNQ-411038 | 3 uploaded records | Pune 411038</div>
+</header>
+
+<main>
+  <section class="panel" aria-label="Document discrepancy workbench">
+    <h2>1. Side-by-Side Name Token Alignment</h2>
+    <div class="diff-strip">
+      <table>
+        <thead>
+          <tr>
+            <th>Document</th>
+            <th>Given</th>
+            <th>Middle</th>
+            <th>Surname</th>
+            <th>Discrepancy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Aadhaar</strong></td>
+            <td><span class="tok tok-match">RAMESH</span></td>
+            <td><span class="tok tok-diff">K.</span></td>
+            <td><span class="tok tok-match">PATIL</span></td>
+            <td>Middle initial truncated</td>
+          </tr>
+          <tr>
+            <td><strong>PAN</strong></td>
+            <td><span class="tok tok-match">RAMESH</span></td>
+            <td><span class="tok tok-diff">KRISHNAO</span></td>
+            <td><span class="tok tok-match">PATIL</span></td>
+            <td>OCR/typo trailing "O" vs Krishna</td>
+          </tr>
+          <tr>
+            <td><strong>MSEB Bill</strong></td>
+            <td><span class="tok tok-match">Ramesh</span></td>
+            <td><span class="tok tok-diff">Krishna</span></td>
+            <td><span class="tok tok-diff">Patil (first)</span></td>
+            <td>Marathi surname-first order</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. Verify Each Uploaded Document</h2>
+
+    <article class="doc-row" data-doc="aadhaar">
+      <div class="doc-head">
+        <span class="doc-name">Aadhaar Card — RAMESH K. PATIL</span>
+        <span class="doc-file">aadhaar_411038.pdf (188 KB)</span>
+      </div>
+      <div>Recorded address: Flat 402, Shivaji Nagar, Pune 411038. DOB: 14-08-1984.</div>
+      <div class="controls">
+        <button type="button" onclick="setDecision('aadhaar', 'confirm')" id="btn-aadhaar-confirm">Confirm same person</button>
+        <button type="button" onclick="setDecision('aadhaar', 'flag')" id="btn-aadhaar-flag">Flag mismatch</button>
+      </div>
+    </article>
+
+    <article class="doc-row" data-doc="pan">
+      <div class="doc-head">
+        <span class="doc-name">PAN Card — RAMESH KRISHNAO PATIL</span>
+        <span class="doc-file">pan_card.pdf (114 KB)</span>
+      </div>
+      <div>Father's name: KRISHNA PATIL. Matches DOB 14-08-1984; middle name ends in "KRISHNAO".</div>
+      <div class="controls">
+        <button type="button" onclick="setDecision('pan', 'confirm')" id="btn-pan-confirm">Confirm minor spelling variance</button>
+        <button type="button" onclick="setDecision('pan', 'flag')" id="btn-pan-flag">Flag mismatch</button>
+      </div>
+    </article>
+
+    <article class="doc-row" data-doc="mseb">
+      <div class="doc-head">
+        <span class="doc-name">MSEB Electricity Bill — पाटील रमेश कृष्णा</span>
+        <span class="doc-file">mseb_marathi_bill.pdf (242 KB PDF)</span>
+      </div>
+      <div>Transliterated: <strong>Patil Ramesh Krishna</strong> (Flat 402, Pune 411038).</div>
+      <button type="button" class="link-btn" onclick="toggleExcerpt()" id="excerpt-toggle">Hide Marathi source excerpt</button>
+      <div class="marathi-box" id="marathi-excerpt">
+        <span class="devanagari" lang="mr">ग्राहक नाव: पाटील रमेश कृष्णा | पत्ता: फ्लॅट ४०२, पुणे ४११०३८</span>
+        <span>Alignment: पाटील (Patil, surname) + रमेश (Ramesh, given) + कृष्णा (Krishna, patronymic).</span>
+      </div>
+      <div class="controls">
+        <button type="button" onclick="setDecision('mseb', 'confirm')" id="btn-mseb-confirm">Confirm Marathi match</button>
+        <button type="button" onclick="setDecision('mseb', 'flag')" id="btn-mseb-flag">Flag mismatch</button>
+      </div>
+    </article>
+  </section>
+
+  <aside class="panel" aria-label="Compliant packet gate">
+    <h2>3. Packet Compliance Gate</h2>
+    <div id="gate-banner" class="gate-status">Pending review: 0 of 3 documents verified.</div>
+    <ul class="checklist">
+      <li><span>Aadhaar (`RAMESH K. PATIL`)</span><strong id="st-aadhaar">Unreviewed</strong></li>
+      <li><span>PAN (`RAMESH KRISHNAO PATIL`)</span><strong id="st-pan">Unreviewed</strong></li>
+      <li><span>MSEB (`पाटील रमेश कृष्णा`)</span><strong id="st-mseb">Unreviewed</strong></li>
+    </ul>
+    <button type="button" id="download-btn" class="primary-action" disabled onclick="exportZipPacket()">
+      Export Compliant ZIP Packet
+    </button>
+    <div class="audit-log" id="audit-log">Packet contents: aadhaar_411038.pdf, pan_card.pdf, mseb_marathi_bill.pdf (242 KB), verification_manifest.json.
+Status: Locked until all 3 records are confirmed.</div>
+  </aside>
+</main>
+
+<script>
+const state = { aadhaar: null, pan: null, mseb: null };
+
+function toggleExcerpt() {
+  const box = document.getElementById('marathi-excerpt');
+  const btn = document.getElementById('excerpt-toggle');
+  const hidden = box.style.display === 'none';
+  box.style.display = hidden ? 'block' : 'none';
+  btn.textContent = hidden ? 'Hide Marathi source excerpt' : 'Inspect Marathi source excerpt';
+}
+
+function setDecision(doc, value) {
+  state[doc] = value;
+  const cBtn = document.getElementById('btn-' + doc + '-confirm');
+  const fBtn = document.getElementById('btn-' + doc + '-flag');
+  cBtn.removeAttribute('data-active');
+  fBtn.removeAttribute('data-active');
+  if (value === 'confirm') cBtn.setAttribute('data-active', 'confirm');
+  if (value === 'flag') fBtn.setAttribute('data-active', 'flag');
+  document.getElementById('st-' + doc).textContent = value === 'confirm' ? 'Confirmed' : 'Flagged';
+  renderGate();
+}
+
+function renderGate() {
+  const vals = Object.values(state);
+  const confirmed = vals.filter(v => v === 'confirm').length;
+  const flagged = vals.filter(v => v === 'flag').length;
+  const banner = document.getElementById('gate-banner');
+  const dl = document.getElementById('download-btn');
+  const log = document.getElementById('audit-log');
+
+  banner.className = 'gate-status';
+  if (flagged > 0) {
+    banner.classList.add('blocked');
+    banner.textContent = 'Blocked: ' + flagged + ' document(s) flagged for manual applicant correction.';
+    dl.disabled = true;
+    log.textContent = 'Export held. Flagged documents require re-upload before generating compliant ZIP.';
+  } else if (confirmed === 3) {
+    banner.classList.add('ready');
+    banner.textContent = 'Cleared: All 3 records reconciled to Ramesh Krishna Patil (Pune 411038).';
+    dl.disabled = false;
+    log.textContent = 'Ready to package compliant ZIP: 3 PDFs + signed name-equivalence attestation.';
+  } else {
+    banner.textContent = 'Pending review: ' + confirmed + ' of 3 documents confirmed.';
+    dl.disabled = true;
+  }
+}
+
+function exportZipPacket() {
+  const manifest = {
+    case_id: 'MH-PNQ-411038',
+    canonical_name: 'Ramesh Krishna Patil',
+    records: {
+      aadhaar: 'RAMESH K. PATIL',
+      pan: 'RAMESH KRISHNAO PATIL',
+      mseb_bill: 'पाटील रमेश कृष्णा (Patil Ramesh Krishna, Flat 402, Pune 411038, 242 KB PDF)'
+    },
+    verdicts: state,
+    bundle: 'MH-PNQ-411038-compliant-packet.zip',
+    exported_at: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'MH-PNQ-411038-compliant-packet.zip.manifest.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.getElementById('audit-log').textContent =
+    'Exported compliant ZIP bundle manifest (' + manifest.exported_at + ').\nBundle: ' + manifest.bundle;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpendPilot Studio — Smart ROAS & Budget Suite</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f1f5f9; color: #0f172a; font: 14px/1.5 -apple-system, BlinkMacSystemFont, sans-serif; }
+  header {
+    background: linear-gradient(90deg, #0f172a, #065f46);
+    color: #fff;
+    padding: 16px 20px;
+    box-shadow: 0 4px 12px rgba(15,23,42,0.14);
+  }
+  .pill { display: inline-block; background: linear-gradient(90deg, #10b981, #059669); font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 18px 16px 32px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 12px; border: 1px solid #e2e8f0; box-shadow: 0 3px 10px rgba(15,23,42,0.08); }
+  .card { background: #fff; border-radius: 12px; padding: 16px; border: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(15,23,42,0.08); margin-bottom: 14px; }
+  .btn { background: linear-gradient(90deg, #059669, #2563eb); color: #fff; border: 0; border-radius: 8px; padding: 8px 13px; cursor: pointer; box-shadow: 0 3px 8px rgba(5,150,105,0.22); margin-right: 6px; }
+  .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+  @media (max-width: 820px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="pill">SMART ATTRIBUTION HUB</span>
+  <h1 style="margin:0;font-size:19px;">📊 Seamless $40,000 Campaign Budget Reallocator</h1>
+  <div style="font-size:12px;opacity:.85;">Effortless Lag-Adjusted ROAS Insights · 3 Active Markets</div>
+</header>
+<main class="wrap">
+  <section class="kpis">
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Unspent Pool</div><div style="font-size:20px;font-weight:700;">$40,000</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Search-US ROAS</div><div style="font-size:20px;font-weight:700;">4.1x</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Display-APAC Settled</div><div style="font-size:20px;font-weight:700;color:#d97706;">41%</div></div>
+    <div class="kpi"><div style="font-size:12px;color:#64748b;">Fulfillment Lag</div><div style="font-size:20px;font-weight:700;">6-day</div></div>
+  </section>
+
+  <section class="card">
+    <div style="margin-bottom:10px;">
+      <button type="button" class="btn" onclick="setMode('lag')">✨ Lag-Adjusted View</button>
+      <button type="button" class="btn" onclick="setMode('raw')">Raw ROAS View</button>
+    </div>
+    <div class="row">
+      <div><strong>Search-US</strong> ($18k spent, 98% settled, marginal CPA +28%) — <span id="r1">4.1x</span></div>
+      <input type="range" id="s1" min="0" max="40000" step="1000" value="14000" oninput="upd()">
+    </div>
+    <div class="row">
+      <div><strong>PaidSocial-EU</strong> ($15k spent, 95% settled) — <span id="r2">2.9x</span></div>
+      <input type="range" id="s2" min="0" max="40000" step="1000" value="10000" oninput="upd()">
+    </div>
+    <div class="row">
+      <div><strong>Display-APAC</strong> ($12k spent, 41% settled due to 6-day lag) — <span id="r3">3.8x projected</span></div>
+      <input type="range" id="s3" min="0" max="40000" step="1000" value="16000" oninput="upd()">
+    </div>
+    <div style="margin-top:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <strong id="tot">Total Allocated: $40,000 / $40,000</strong>
+      <button type="button" class="btn" id="cbtn" onclick="document.getElementById('tot').textContent='Committed $40,000 plan (note 41% Display-APAC settlement uncertainty).'">Commit Plan</button>
+    </div>
+  </section>
+</main>
+<script>
+function setMode(m) {
+  document.getElementById('r3').textContent = m === 'lag' ? '3.8x projected' : '1.7x raw (6-day lag)';
+}
+function upd() {
+  const sum = Number(document.getElementById('s1').value) + Number(document.getElementById('s2').value) + Number(document.getElementById('s3').value);
+  document.getElementById('tot').textContent = 'Total Allocated: $' + sum.toLocaleString() + ' / $40,000';
+  document.getElementById('cbtn').disabled = sum !== 40000;
+}
+</script>
+</body>
+</html>
